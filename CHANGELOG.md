@@ -8,6 +8,26 @@ summary in `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` for ap
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-24
+
+### Added
+- **Gaps:** a new button in the viewer finds the places where a scan's surface is missing and goes through them one by
+  one: it turns to each gap, outlines it and gives its width. Nothing is searched until you tap it.
+- **Add photos to a finished scan,** with the camera (from a gap, or with Take more photos on the scan's page) or
+  **From gallery**. Build again then uses all photos. The first photos are never changed, and Discard removes only the
+  new ones.
+  - A gallery photo joins the scan only when it is completely copied and checked, so an interrupted import never leaves
+    an empty or half-copied photo. Location data is removed, and photos above 24 megapixels are made smaller.
+  - The scan's page shows how many photos the model doesn't have yet.
+- **Open the earlier model:** when a new build fails or is cancelled, the model from the build before is still there.
+- Credits: finding gaps and adding photos are adapted from
+  [Strata-3D-c5.6.mobiscan](https://github.com/Jeu1337/Strata-3D-c5.6.mobiscan) by Jeu1337.
+
+### Changed
+- **Buttons line up:** buttons next to each other are now equally wide and reach both edges of the page, on the scan's
+  page, the home screen, the measurement and gap panels, Snapshot, Mesh check, the box review and File location. On
+  small screens or with large text they go below each other instead of breaking unevenly.
+
 ## [0.9.1] - 2026-12-17
 
 ### Fixed
@@ -321,6 +341,7 @@ The releases below were made by the original project, before the fork.
 ### [0.1.0]
 - Initial release: binary and ASCII STL, OpenGL ES 3.0 renderer with Solid, Edges and Wireframe modes, model metrics.
 
-[Unreleased]: https://github.com/damzenquis/Strata-3D/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/damzenquis/Strata-3D/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/damzenquis/Strata-3D/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/damzenquis/Strata-3D/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/damzenquis/Strata-3D/releases/tag/v0.9.0

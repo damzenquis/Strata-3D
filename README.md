@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/damzenquis/Strata-3D/releases/latest"><b>Download the latest APK</b></a>
-  · Version 0.9.1 · Android 8.0 or newer · License: AGPL-3.0
+  · Version 0.10.0 · Android 8.0 or newer · License: AGPL-3.0
 </p>
 
 <p align="center">
@@ -53,6 +53,8 @@
 - **Build the 3D model on the phone:** the photos become a textured model in a few minutes, with no internet: camera
   placement (MVE), dense reconstruction and surface (OpenMVS), and colour from the photos (mvs-texturing). Progress,
   Cancel, and an optional check of the box around the object before building. Needs a 64-bit ARM phone.
+- **Fill the gaps:** see where a scan's surface is missing, one place after the other, then add photos of that side with
+  the camera or from the gallery and build again.
 - **Real size and export:** give the object's height or width and the model is scaled to it; export it as GLB (colours
   inside, opens at real size) or OBJ (.zip), or export a capture's photos as a `.zip` with COLMAP files.
 - **Private by design:** no internet permission, no analytics, no ads. The camera is used only on the capture
@@ -86,6 +88,7 @@ app/src/main/java/app/strata3d/
   model/    Pure-JVM parsers and decoders (no Android imports, fully unit-testable)
   render/   OpenGL ES 3.0 renderer, camera, picking
   ui/       Jetpack Compose screens, view model, theme
+  gaps/     Finding the places a scan is missing (pure, unit-tested)
   util/     Android helpers (file locations)
   capture/  Scanning: dataset format, smart shutter and coverage, CameraX camera, on-device reconstruction, screens
 tools/      Icon builder, test-model generator, meshopt helpers
@@ -96,6 +99,9 @@ docs/       Architecture, formats, capture format, testing and release guides
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the pieces fit together.
 
 ## Roadmap
+
+### 0.10.0
+- [x] **Gap finder and Add photos:** see what a scan is missing, photograph it, and build again
 
 ### 0.9.0 (first public release)
 - [x] **Scanning:** CameraX capture with a smart shutter, coverage dial and the object tap; crash-safe storage and
@@ -139,4 +145,6 @@ that code keeps its licence, see [third_party/3d-model-viewer-LICENSE.txt](third
 The on-device reconstruction uses MVE and mvs-texturing (BSD-3-Clause) and OpenMVS (AGPL-3.0), with the libraries
 listed in the app's third-party notices (Settings › License).
 It includes Openize Drako (MIT) and a port of meshoptimizer's reference decoder (MIT).
+Finding gaps and adding photos to a scan are adapted from [Strata-3D-c5.6.mobiscan](https://github.com/Jeu1337/Strata-3D-c5.6.mobiscan)
+by Jeu1337 (AGPL-3.0).
 See [NOTICE](NOTICE) and [third_party/](third_party/) for details.

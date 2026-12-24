@@ -1,0 +1,4 @@
+* New: Gaps shows where a scan's surface is missing, one place after the other
+* New: add photos to a finished scan, with the camera or from the gallery, then build again
+* If a new build fails, you can still open the earlier model
+* Buttons now line up on every page

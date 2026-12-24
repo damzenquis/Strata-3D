@@ -142,6 +142,38 @@ void main() {
 }
 """
 
+    /**
+     * One segment of a thick outline ([OutlineRenderer]): the rectangle around it, [uWidth] pixels wide on screen, with
+     * ends that overlap those of its neighbours. A segment that crosses the near plane is cut there first.
+     */
+    const val OUTLINE_VERTEX = """#version 300 es
+layout(location = 0) in vec3 aFrom;
+layout(location = 1) in vec3 aTo;
+layout(location = 2) in vec2 aCorner;
+uniform mat4 uMvp;
+uniform vec2 uViewport;
+uniform float uWidth;
+uniform float uBias;
+void main() {
+    vec4 a = uMvp * vec4(aFrom, 1.0);
+    vec4 b = uMvp * vec4(aTo, 1.0);
+    float da = a.z + a.w;
+    float db = b.z + b.w;
+    if (da <= 0.0 && db <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+    if (da < 0.0) a = mix(a, b, da / (da - db));
+    else if (db < 0.0) b = mix(b, a, db / (db - da));
+    vec2 along = (b.xy / b.w - a.xy / a.w) * uViewport;
+    float l = length(along);
+    along = l > 0.0001 ? along / l : vec2(1.0, 0.0);
+    vec2 across = vec2(-along.y, along.x);
+    vec4 p = aCorner.x < 0.5 ? a : b;
+    vec2 px = (across * aCorner.y + along * (aCorner.x * 2.0 - 1.0)) * uWidth * 0.5;
+    p.xy += px * 2.0 / uViewport * p.w;
+    p.z -= uBias * p.w;
+    gl_Position = p;
+}
+"""
+
     /** Pre-transformed clip-space positions (snapshot grid quads built on the CPU). */
     const val CLIP_VERTEX = """#version 300 es
 layout(location = 0) in vec4 aClip;

@@ -22,7 +22,7 @@ import javax.microedition.khronos.egl.EGLDisplay
 class ModelSurfaceView(context: Context) : GLSurfaceView(context) {
 
     private val camera = OrbitCamera()
-    private val renderer = ModelRenderer(camera)
+    private val renderer = ModelRenderer(camera).also { it.density = resources.displayMetrics.density }
     private val mainHandler = Handler(Looper.getMainLooper())
     private var currentMesh: Mesh? = null
 
@@ -132,6 +132,12 @@ class ModelSurfaceView(context: Context) : GLSurfaceView(context) {
         requestRender()
     }
 
+    /** The outline of a gap, two points per segment; null for none. */
+    fun setOutline(lines: FloatArray?) {
+        renderer.setOutline(lines)
+        requestRender()
+    }
+
     /** Animated return to the default view (double-tap). */
     fun resetCamera() {
         camera.reset(animated = true)
@@ -151,6 +157,12 @@ class ModelSurfaceView(context: Context) : GLSurfaceView(context) {
 
     fun fitView() {
         camera.fit()
+        requestRender()
+    }
+
+    /** Turns to [point], seen from the direction [from], with [size] around it on screen. */
+    fun lookAt(point: FloatArray, from: FloatArray, size: Float) {
+        camera.lookAt(point, from, size)
         requestRender()
     }
 

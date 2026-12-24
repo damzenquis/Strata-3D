@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Viewer: the tour of the places a scan is missing. -->
+    <string name="gap_title">Gaps</string>
+    <string name="gap_show">Show gaps in the model</string>
+    <string name="gap_close">Close gaps</string>
+    <string name="gap_searching">Looking for gaps…</string>
+    <string name="gap_failed">The search for gaps failed.</string>
+    <string name="gap_none">No gaps worth a photo.</string>
+    <string name="gap_number">Gap %1$d of %2$d</string>
+    <string name="gap_previous">Previous gap</string>
+    <string name="gap_next">Next gap</string>
+    <string name="gap_width">About %1$s at its widest.</string>
+    <string name="gap_here">The red line shows where the surface is missing.</string>
+    <string name="gap_photo_hint">Photograph the object from this side. It must stand exactly as it did for the first photos.</string>
+    <string name="gap_underside">The underside.</string>
+    <string name="gap_underside_hint">This side was on the table, so photos can\'t reach it. It stays open.</string>
+    <string name="gap_not_ours">Photos can only be added to scans made in this app.</string>
+    <string name="gap_building">A model is being built from this scan. You can add photos when it is done.</string>
+    <string name="gap_importing">Photos are being added from the gallery. You can add more when that is done.</string>
+    <string name="gap_add_photos">Add photos</string>
+    <plurals name="gap_small">
+        <item quantity="one">%d more is too small for a photo.</item>
+        <item quantity="other">%d more are too small for a photo.</item>
+    </plurals>
+</resources>

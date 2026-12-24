@@ -70,4 +70,9 @@ class ModelScaleTest {
         assertEquals("6.00 cm²", LengthFormat.area(600.0, us))
         assertEquals("1.00 cm³", LengthFormat.volume(1000.0, us))
     }
+
+    @Test fun roughLengthsHaveTwoDigits() {
+        val expected = mapOf(16.97 to "17 mm", 4.24 to "4.2 mm", 0.123 to "0.12 mm", 118.0 to "120 mm", 9.96 to "10 mm", 12_300.0 to "12 m", 0.0 to "0 mm")
+        for ((mm, text) in expected) org.junit.Assert.assertEquals(text, app.strata3d.model.LengthFormat.roughLength(mm, java.util.Locale.US))
+    }
 }

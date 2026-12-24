@@ -149,14 +149,10 @@ internal fun MeasurementOverlay(
                     MeasureOptions(scale, declaredUnit, snap, onToggleSnap, onUnitChoice)
 
                     Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
+                    ButtonRow {
                         OutlinedButton(onClick = onClear, modifier = Modifier.height(36.dp)) {
                             Text(stringResource(R.string.measure_clear))
                         }
-                        Spacer(Modifier.width(8.dp))
                         Button(onClick = onExit, modifier = Modifier.height(36.dp)) {
                             Text(stringResource(R.string.measure_done))
                         }

@@ -12,6 +12,7 @@ import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import android.util.Log
+import app.strata3d.capture.PhotoImports
 import app.strata3d.capture.export.DocumentDestination
 import app.strata3d.capture.export.ExportJobs
 import app.strata3d.capture.export.SafeExport
@@ -54,7 +55,7 @@ class CaptureLibraryViewModel(app: Application) : AndroidViewModel(app) {
     /** Lists captures; [activeId] is a capture still being recorded (not repaired as interrupted). */
     fun refresh(activeId: String? = null) {
         viewModelScope.launch {
-            _captures.value = withContext(Dispatchers.IO) { store.list(activeId) }
+            _captures.value = withContext(Dispatchers.IO) { PhotoImports.clearLeftovers(store); store.list(activeId) }
         }
     }
 
@@ -66,18 +67,14 @@ class CaptureLibraryViewModel(app: Application) : AndroidViewModel(app) {
     fun reconStatus(id: String): app.strata3d.capture.recon.ReconStatus? =
         app.strata3d.capture.recon.ReconRunner.readStatus(app.strata3d.capture.recon.ReconService.workRoot(getApplication()), id)
 
-    /**
-     * True while the reconstruction service runs (a status that says "running" without it was interrupted). Not the
-     * process: Android keeps the ":recon" process cached after the service stops.
-     */
-    fun reconServiceRunning(): Boolean {
-        val am = getApplication<Application>().getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-        @Suppress("DEPRECATION") // still returns the caller's own services, which is all this needs
-        return am.getRunningServices(Int.MAX_VALUE).orEmpty()
-            .any { it.service.className == app.strata3d.capture.recon.ReconService::class.java.name && it.started }
-    }
+    /** True while the reconstruction service runs. */
+    fun reconServiceRunning(): Boolean = app.strata3d.capture.recon.ReconService.isRunning(getApplication())
 
-    fun startBuild(id: String, review: Boolean = false) = app.strata3d.capture.recon.ReconService.start(getApplication(), id, review)
+    /** Not while photos are being added to the capture: the build would miss some of them. */
+    fun startBuild(id: String, review: Boolean = false) {
+        if (PhotoImports.running.value?.captureId == id) return
+        app.strata3d.capture.recon.ReconService.start(getApplication(), id, review)
+    }
 
     /** Continues a build paused for review, with the box saved by the review screen. */
     fun resumeBuild(id: String) = app.strata3d.capture.recon.ReconService.resume(getApplication(), id)
@@ -123,6 +120,13 @@ class CaptureLibraryViewModel(app: Application) : AndroidViewModel(app) {
         return bmp
     }
 
+    /** Adds gallery photos to the finished capture [id] ([PhotoImports] has the progress and the result). */
+    fun addPhotos(id: String, photos: List<Uri>) {
+        viewModelScope.launch {
+            if (withContext(Dispatchers.IO) { PhotoImports.blocked(getApplication(), id) } == null) PhotoImports.start(getApplication(), store, id, photos)
+        }
+    }
+
     fun rename(capture: StoredCapture, name: String) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { store.rename(capture.dir, name) }
@@ -133,6 +137,7 @@ class CaptureLibraryViewModel(app: Application) : AndroidViewModel(app) {
     fun delete(capture: StoredCapture) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
+                PhotoImports.cancelAndWait(capture.id)
                 store.delete(capture.dir)
                 // Its reconstruction status, logs and any scene kept for review go with it.
                 java.io.File(app.strata3d.capture.recon.ReconService.workRoot(getApplication()), capture.id).deleteRecursively()

@@ -29,6 +29,11 @@
     <string name="recon_ready_stats">Built in %1$s · %2$d of %3$d photos used · %4$s points</string>
     <string name="recon_ready_gaps">%1$d photos couldn\'t be placed (plain or shiny areas). The model may have gaps there.</string>
     <string name="recon_open">Open in viewer</string>
+    <plurals name="recon_ready_new_photos">
+        <item quantity="one">%d new photo isn\'t in the model yet.</item>
+        <item quantity="other">%d new photos aren\'t in the model yet.</item>
+    </plurals>
+    <string name="recon_open_earlier">Open the earlier model</string>
     <string name="recon_build_again">Build again</string>
     <string name="recon_failed">Model couldn\'t be built</string>
     <string name="recon_try_again">Try again</string>
@@ -38,6 +43,7 @@
     <string name="recon_err_unsupported">This phone\'s processor isn\'t supported for building models.</string>
     <string name="recon_err_storage">There isn\'t enough free storage. Free up some space and try again.</string>
     <string name="recon_err_memory">The phone ran low on memory, so building stopped to keep it running smoothly. Close other apps and try again.</string>
+    <string name="recon_err_placed_added">Too few photos fit together. Was the object moved between the first and the new photos?</string>
     <string name="recon_err_placed">Too few photos could be placed to build a model. Try a new capture, going slowly around the object.</string>
     <string name="recon_err_no_object">The photos don\'t circle one object. Try a new capture, walking around the object and keeping it centred.</string>
     <string name="recon_err_tap">The object you tapped isn\'t the one the photos centre on. Try a new capture and tap the object you walk around.</string>

@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import app.strata3d.R
 import kotlinx.coroutines.CoroutineScope
@@ -40,10 +41,13 @@ object ExportJobs {
     /** Exports running now. */
     val running: StateFlow<Int> = _running.asStateFlow()
 
-    /** Starts [block] in the background and returns its result; cancelling the caller's await doesn't stop it. */
-    fun <T> start(context: Context, block: suspend CoroutineScope.() -> T): Deferred<T> {
+    /**
+     * Starts [block] in the background and returns its result; cancelling the caller's await doesn't stop it. [title]
+     * is what the notification says.
+     */
+    fun <T> start(context: Context, @StringRes title: Int = R.string.export_notification, block: suspend CoroutineScope.() -> T): Deferred<T> {
         _running.update { it + 1 }   // before the service starts, so it sees this export
-        ExportService.start(context.applicationContext)
+        ExportService.start(context.applicationContext, title)
         return scope.async {
             try { block() } finally { _running.update { it - 1 } }
         }
@@ -61,7 +65,7 @@ class ExportService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
-            val n = notification()
+            val n = notification(intent?.getIntExtra(EXTRA_TITLE, 0)?.takeIf { it != 0 } ?: R.string.export_notification)
             if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
             else startForeground(NOTIFICATION_ID, n)
         } catch (e: Exception) {
@@ -102,14 +106,14 @@ class ExportService : Service() {
         super.onDestroy()
     }
 
-    private fun notification(): Notification {
+    private fun notification(@StringRes title: Int): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.export_channel), NotificationManager.IMPORTANCE_LOW))
         }
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_recon)
-            .setContentTitle(getString(R.string.export_notification))
+            .setContentTitle(getString(title))
             .setProgress(0, 0, true)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -120,12 +124,13 @@ class ExportService : Service() {
         private const val TAG = "ExportService"
         private const val CHANNEL = "exports"
         private const val NOTIFICATION_ID = 3101
+        private const val EXTRA_TITLE = "title"
         /** Upper bound for the wake lock (a very large capture to a slow card). */
         private const val MAX_MS = 60 * 60 * 1000L
 
-        fun start(context: Context) {
+        fun start(context: Context, @StringRes title: Int) {
             try {
-                ContextCompat.startForegroundService(context, Intent(context, ExportService::class.java))
+                ContextCompat.startForegroundService(context, Intent(context, ExportService::class.java).putExtra(EXTRA_TITLE, title))
             } catch (e: Exception) {
                 // Android 12+ refuses from the background; the export still runs.
                 Log.w(TAG, "could not start", e)

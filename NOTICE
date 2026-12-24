@@ -28,3 +28,8 @@ meshoptimizer (https://github.com/zeux/meshoptimizer): app/src/main/java/app/str
 is a Kotlin port of meshoptimizer's reference decoder (meshopt_decoder_reference.js).
 Copyright (c) 2016-2026 Arseny Kapoulkine. Licensed under the MIT License;
 see third_party/meshoptimizer-LICENSE.md.
+
+Strata-3D-c5.6.mobiscan (https://github.com/Jeu1337/Strata-3D-c5.6.mobiscan), a fork of Strata:3D:
+finding the gaps in a scan and adding photos to a finished scan are adapted from it (app/src/main/java/app/strata3d/gaps/,
+ui/GapTool.kt, ui/GapToolUi.kt, capture/PhotoImport.kt, and parts of the capture code and its tests).
+Copyright (c) 2026 Jeu1337. Licensed under the GNU Affero General Public License, version 3 or later; see LICENSE.

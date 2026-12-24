@@ -1,5 +1,7 @@
 package app.strata3d.model
 
+import java.math.BigDecimal
+import java.math.MathContext
 import java.util.Locale
 import kotlin.math.abs
 
@@ -63,6 +65,14 @@ object LengthFormat {
             a >= 0.0005 && a < 1.0 -> String.format(locale, "%.3f mm", mm)
             else -> String.format(locale, "%.2f mm", mm)
         }
+    }
+
+    /** A length that is only roughly known, to two digits: "17 mm", "4.2 mm", "120 mm", "12 m". */
+    fun roughLength(mm: Double, locale: Locale = Locale.getDefault()): String {
+        if (!mm.isFinite()) return "–"
+        val (value, symbol) = if (abs(mm) >= 10_000.0) mm / 1000.0 to "m" else mm to "mm"
+        val rounded = BigDecimal(value).round(MathContext(2))
+        return String.format(locale, "%.${rounded.stripTrailingZeros().scale().coerceIn(0, 3)}f $symbol", rounded)
     }
 
     /** "w × d × h mm" from three millimetre sizes, using the largest size to pick mm or m for all three. */

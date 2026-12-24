@@ -383,8 +383,8 @@ private fun ColumnScope.SnapshotOptions(
     }
 
     Spacer(Modifier.size(16.dp))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
-        val selected = plans.getValue(size)
+    val selected = plans.getValue(size)
+    ButtonRow {
         OutlinedButton(onClick = onSave, enabled = !busy && selected.supported) {
             Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))

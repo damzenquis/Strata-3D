@@ -73,6 +73,7 @@ private val CREDITS = listOf(
     Credit("libpng", "libpng contributors", "https://github.com/pnggroup/libpng", R.string.credit_libpng),
     Credit("LLVM OpenMP", "The LLVM Project", "https://github.com/llvm/llvm-project", R.string.credit_llvm_omp),
     Credit("AndroidX (Jetpack Compose, CameraX)", "Google and the Android Open Source Project", "https://github.com/androidx/androidx", R.string.credit_androidx),
+    Credit("Strata-3D-c5.6.mobiscan", "Jeu1337", "https://github.com/Jeu1337/Strata-3D-c5.6.mobiscan", R.string.credit_mobiscan),
 )
 
 /** Full-screen page with a title, a close button and scrollable content. */

@@ -135,6 +135,16 @@ class ReconService : Service() {
         /** Upper bound for the wake lock (a large capture on a slow phone). */
         private const val MAX_JOB_MS = 3 * 60 * 60 * 1000L
 
+        /**
+         * True while the service runs (a status that says "running" without it was interrupted). Not the process:
+         * Android keeps the ":recon" process cached after the service stops.
+         */
+        fun isRunning(context: Context): Boolean {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+            @Suppress("DEPRECATION") // still returns the caller's own services, which is all this needs
+            return am.getRunningServices(Int.MAX_VALUE).orEmpty().any { it.service.className == ReconService::class.java.name && it.started }
+        }
+
         fun workRoot(context: Context) = File(context.filesDir, "recon")
 
         fun start(context: Context, captureId: String, review: Boolean = false) {

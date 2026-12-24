@@ -1,6 +1,8 @@
 package app.strata3d.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.CameraAlt
 import app.strata3d.ui.theme.accentText
 import app.strata3d.ui.theme.accentTextButtonColors
@@ -162,10 +164,21 @@ import app.strata3d.R
 import app.strata3d.diagnostics.DiagnosticOverlay
 import app.strata3d.model.LengthFormat
 import app.strata3d.model.Mesh
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import app.strata3d.model.UnitSource
+import app.strata3d.capture.PhotoImports
+import app.strata3d.capture.format.CaptureStore
+import app.strata3d.gaps.Vec3
 import app.strata3d.render.ModelSurfaceView
 import app.strata3d.render.RenderMode
+import java.io.File
 import java.text.NumberFormat
+import kotlin.math.abs
 
 private val DarkViewportBackground = floatArrayOf(0.110f, 0.114f, 0.129f)
 
@@ -189,8 +202,11 @@ fun ViewerScreen(
     onToggleTheme: () -> Unit,
     /** Opens capture: true = start a new capture right away, false = the Captures library. */
     onOpenCapture: (startNew: Boolean) -> Unit = {},
+    /** Opens the camera to add photos to the scan with this id; the picture shows the side to photograph. */
+    onAddPhotos: (captureId: String, side: File?) -> Unit = { _, _ -> },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val gaps by viewModel.gapTool.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     // Multiple selection lets a model be opened together with the files it references (e.g. glTF + .bin).
     val openDocument = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -255,7 +271,12 @@ fun ViewerScreen(
     val navBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
     val railWidth = if (compactHeight) RAIL_WIDTH_COMPACT else RAIL_WIDTH
     val obstructedRightPx = if (railExpanded) with(density) { (railWidth + 8.dp).toPx() } + safeEndPx else 0f
-    val obstructedBottomPx = with(density) { BOTTOM_CONTROLS_HEIGHT.toPx() } + navBottomPx
+    // The gap panel lies above the toolbar, or at the left edge on short screens: the gap is shown beside it.
+    var gapPanelSize by remember { mutableStateOf(IntSize.Zero) }
+    val gapPanelPx = with(density) { 8.dp.toPx() }
+    val obstructedLeftPx = if (gaps.active && compactHeight) gapPanelSize.width + gapPanelPx + WindowInsets.safeDrawing.getLeft(density, layoutDirection) else 0f
+    val obstructedBottomPx = with(density) { BOTTOM_CONTROLS_HEIGHT.toPx() } + navBottomPx +
+        if (gaps.active && !compactHeight) gapPanelSize.height + gapPanelPx else 0f
 
     LaunchedEffect(state.error) {
         state.error?.let {
@@ -344,6 +365,7 @@ fun ViewerScreen(
                         renderMode = state.renderMode,
                         photoColours = state.photoColours,
                         projection = state.projection,
+                        obstructedLeftPx = obstructedLeftPx,
                         obstructedRightPx = obstructedRightPx,
                         obstructedBottomPx = obstructedBottomPx,
                         showGrid = state.showGrid,
@@ -355,6 +377,7 @@ fun ViewerScreen(
                         measurePoint2 = state.measurePoint2,
                         snapToVertices = state.snapToVertices,
                         diagnosticOverlay = diagnosticOverlay,
+                        outline = remember(gaps.active, gaps.gap) { gaps.gap?.takeIf { gaps.active }?.lines() },
                         section = state.section.toPlane(model.mesh.bounds),
                         // Fill the cut only for geometry the mesh check confirmed closed and consistently wound.
                         fillSection = capReliability == SectionCap.Reliability.RELIABLE,
@@ -366,6 +389,17 @@ fun ViewerScreen(
                             .fillMaxSize()
                             .padding(top = padding.calculateTopPadding()),
                     )
+                    LaunchedEffect(gaps.active, gaps.gap) {
+                        val gap = gaps.gap?.takeIf { gaps.active } ?: return@LaunchedEffect
+                        repeat(2) { withFrameNanos { } }   // the panel has its size now
+                        // Close enough to see the gap, with enough around it to know where it is; a gap in a side is
+                        // easier to recognise from slightly above.
+                        val from = if (abs(gap.outward.z) < 0.35) Vec3(gap.outward.x, gap.outward.y, 0.35) else gap.outward
+                        controller.lookAt(
+                            gap.centre.toFloatArray(), (from.normalizedOrNull() ?: gap.outward).toFloatArray(),
+                            maxOf(gap.width * 0.8, model.mesh.bounds.radius * 0.6).toFloat(),
+                        )
+                    }
                     MeasurementOverlay(
                         isMeasuring = state.isMeasuring,
                         measurePoint1 = state.measurePoint1,
@@ -415,6 +449,49 @@ fun ViewerScreen(
                             )
                         }
                     }
+                    if (gaps.active) {
+                        // The scan the model was built from, if this app built it.
+                        val scan = remember(model) { CaptureStore.captureOf(File(model.fileLocation))?.takeIf { it.path.startsWith(context.filesDir.path) } }
+                        val blocked by produceState<PhotoImports.Blocked?>(null, scan) {
+                            while (scan != null) {
+                                value = withContext(Dispatchers.IO) { PhotoImports.blocked(context, scan.name) }
+                                delay(1500)
+                            }
+                        }
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .padding(top = padding.calculateTopPadding())
+                                .navigationBarsPadding()
+                                .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+                                .padding(
+                                    start = 12.dp, end = if (railExpanded && !compactHeight) railWidth + 16.dp else 12.dp, top = 8.dp,
+                                    bottom = BOTTOM_CONTROLS_HEIGHT + 8.dp,
+                                ),
+                            contentAlignment = if (compactHeight) Alignment.BottomStart else Alignment.BottomCenter,
+                        ) {
+                            GapPanel(
+                                tool = gaps,
+                                scale = model.scale,
+                                canAddPhotos = scan != null,
+                                blocked = blocked,
+                                onStep = viewModel.gapTool::step,
+                                onAddPhotos = {
+                                    scope.launch {
+                                        val id = scan?.name ?: return@launch
+                                        // A build may have started since the last look.
+                                        if (withContext(Dispatchers.IO) { PhotoImports.blocked(context, id) } == null) {
+                                            onAddPhotos(id, saveSideToPhotograph(context, controller.view, background))
+                                        }
+                                    }
+                                },
+                                onClose = viewModel.gapTool::close,
+                                modifier = Modifier
+                                    .then(if (compactHeight) Modifier.width(260.dp) else Modifier.widthIn(max = 420.dp))
+                                    .onSizeChanged { gapPanelSize = it },
+                            )
+                        }
+                    }
                     BottomControls(
                         renderMode = state.renderMode,
                         isMeasuring = state.isMeasuring,
@@ -446,6 +523,8 @@ fun ViewerScreen(
                             onToggleProjection = viewModel::toggleProjection,
                             onPreset = controller::applyPreset,
                             onFit = controller::fitView,
+                            gapsOpen = gaps.active,
+                            onToggleGaps = viewModel::toggleGapTool,
                             hasPhotoColours = model?.mesh?.colours != null,
                             photoColours = state.photoColours,
                             onTogglePhotoColours = viewModel::togglePhotoColours,
@@ -641,6 +720,10 @@ class ViewportController {
     fun fitView() {
         view?.fitView()
     }
+
+    fun lookAt(point: FloatArray, from: FloatArray, size: Float) {
+        view?.lookAt(point, from, size)
+    }
 }
 
 @Composable
@@ -649,6 +732,7 @@ private fun ModelViewport(
     renderMode: RenderMode,
     photoColours: Boolean,
     projection: Projection,
+    obstructedLeftPx: Float,
     obstructedRightPx: Float,
     obstructedBottomPx: Float,
     showGrid: Boolean,
@@ -660,6 +744,7 @@ private fun ModelViewport(
     measurePoint2: Point3D?,
     snapToVertices: Boolean,
     diagnosticOverlay: DiagnosticOverlay?,
+    outline: FloatArray?,
     section: SectionPlane?,
     fillSection: Boolean,
     onStencilSupport: (Boolean) -> Unit,
@@ -689,12 +774,13 @@ private fun ModelViewport(
             view.setDisplayMode(renderMode)
             view.setPhotoColours(photoColours)
             view.setProjection(projection)
-            view.setObstructedInsets(0f, 0f, obstructedRightPx, obstructedBottomPx)
+            view.setObstructedInsets(obstructedLeftPx, 0f, obstructedRightPx, obstructedBottomPx)
             view.setShowGrid(showGrid)
             view.setMesh(mesh)
             view.isMeasureMode = isMeasuring
             view.snapToVertices = snapToVertices
             view.setDiagnosticOverlay(diagnosticOverlay)
+            view.setOutline(outline)
             view.setSection(section, fillSection)
             view.onPointPicked = { point, snapped -> currentOnPointPicked(point, snapped) }
             view.setMeasurementPoints(
@@ -973,6 +1059,8 @@ private fun ViewRail(
     onToggleProjection: () -> Unit,
     onPreset: (ViewPreset) -> Unit,
     onFit: () -> Unit,
+    gapsOpen: Boolean,
+    onToggleGaps: () -> Unit,
     hasPhotoColours: Boolean,
     photoColours: Boolean,
     onTogglePhotoColours: () -> Unit,
@@ -1010,7 +1098,10 @@ private fun ViewRail(
                 val side: @Composable () -> Unit = { RailButton(Icons.AutoMirrored.Outlined.ViewSidebar, stringResource(R.string.view_side), stringResource(R.string.view_side_desc), compact, { onPreset(ViewPreset.SIDE) }) }
                 val iso: @Composable () -> Unit = { RailButton(Icons.Outlined.ViewInAr, stringResource(R.string.view_iso), stringResource(R.string.view_iso_desc), compact, { onPreset(ViewPreset.ISO) }) }
                 val fit: @Composable () -> Unit = { RailButton(Icons.Outlined.CenterFocusStrong, stringResource(R.string.view_fit), stringResource(R.string.view_fit_desc), compact, onFit) }
-                // Photo colours: a separate option (own divider, below Fit), only for models that have colours.
+                val gaps: @Composable () -> Unit = {
+                    RailButton(Icons.Outlined.BrokenImage, stringResource(R.string.gap_title), stringResource(if (gapsOpen) R.string.gap_close else R.string.gap_show), compact, onToggleGaps, selected = gapsOpen)
+                }
+                // Photo colours: a separate option (below Gaps), only for models that have colours.
                 val photo: @Composable () -> Unit = {
                     RailButton(
                         Icons.Outlined.Photo, stringResource(R.string.view_photo),
@@ -1024,20 +1115,17 @@ private fun ViewRail(
                     HorizontalDivider(Modifier.width(88.dp).padding(vertical = 2.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { top(); front() }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { side(); iso() }
-                    if (hasPhotoColours) {
-                        HorizontalDivider(Modifier.width(88.dp).padding(vertical = 2.dp))
-                        photo()
-                    }
+                    HorizontalDivider(Modifier.width(88.dp).padding(vertical = 2.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { gaps(); if (hasPhotoColours) photo() }
                 } else {
                     projectionButton()
                     HorizontalDivider(Modifier.width(32.dp).padding(vertical = 2.dp))
                     top(); front(); side(); iso()
                     HorizontalDivider(Modifier.width(32.dp).padding(vertical = 2.dp))
                     fit()
-                    if (hasPhotoColours) {
-                        HorizontalDivider(Modifier.width(32.dp).padding(vertical = 2.dp))
-                        photo()
-                    }
+                    HorizontalDivider(Modifier.width(32.dp).padding(vertical = 2.dp))
+                    gaps()
+                    if (hasPhotoColours) photo()
                 }
             } else {
                 RailButton(Icons.Outlined.ChevronLeft, stringResource(R.string.view_rail), stringResource(R.string.view_rail_expand), compact, onToggleExpanded)
@@ -1120,22 +1208,27 @@ private fun EmptyState(onOpen: () -> Unit, onCapture: () -> Unit, modifier: Modi
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Button(
-            onClick = onOpen,
-            colors = ButtonDefaults.buttonColors(containerColor = BrandCyan, contentColor = OnBrandCyan),
-        ) {
-            Icon(Icons.Outlined.FolderOpen, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.open_file))
-        }
-        OutlinedButton(
-            onClick = onCapture,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.accentText),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.accentText),
-        ) {
-            Icon(Icons.Outlined.CameraAlt, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.capture_object))
+        // Both as wide as the wider one.
+        Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Button(
+                onClick = onOpen,
+                colors = ButtonDefaults.buttonColors(containerColor = BrandCyan, contentColor = OnBrandCyan),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Outlined.FolderOpen, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.open_file))
+            }
+            OutlinedButton(
+                onClick = onCapture,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.accentText),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.accentText),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Outlined.CameraAlt, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.capture_object))
+            }
         }
     }
 }
@@ -1365,32 +1458,33 @@ private fun FileLocationDialog(
                 }
             }
         },
+        // Three buttons don't fit in one row of a dialog, so they go below each other, equally wide.
         confirmButton = {
-            Button(
-                onClick = {
-                    onDismiss()
-                    onDownload()
-                },
-            ) {
-                Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.download_as_new_file))
-            }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(colors = accentTextButtonColors(), onClick = onDismiss) {
-                    Text(stringResource(android.R.string.cancel))
+            Column(Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = {
+                        onDismiss()
+                        onDownload()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.download_as_new_file))
                 }
                 OutlinedButton(
                     onClick = {
                         copyToClipboard(context, model.fileLocation)
                         onCopied(resources.getString(R.string.location_copied))
                     },
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.copy_path))
+                }
+                TextButton(colors = accentTextButtonColors(), onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(android.R.string.cancel))
                 }
             }
         },

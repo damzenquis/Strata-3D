@@ -134,7 +134,7 @@ fun BoxReviewScreen(captureDir: File, sceneDir: File, onBuild: () -> Unit, onBac
                 Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { box = d.auto }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.recon_review_reset), color = Color.White) }
                     Button(
-                        onClick = { saving = true }, enabled = !saving, modifier = Modifier.weight(1.4f),
+                        onClick = { saving = true }, enabled = !saving, modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = OnCyan),
                     ) { Text(stringResource(R.string.recon_build)) }
                 }

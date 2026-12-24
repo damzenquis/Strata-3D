@@ -81,7 +81,7 @@ internal fun MeshCheckSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(10.dp))
-            Button(onClick = onAnalyze) { Text(stringResource(R.string.diag_analyze)) }
+            Button(onClick = onAnalyze, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.diag_analyze)) }
         }
         DiagnosticsState.Analyzing -> Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -92,7 +92,7 @@ internal fun MeshCheckSection(
         is DiagnosticsState.Failed -> {
             Text(stringResource(R.string.diag_failed), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error)
             Text(state.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(colors = accentTextButtonColors(), onClick = onAnalyze) { Text(stringResource(R.string.diag_retry)) }
+            TextButton(colors = accentTextButtonColors(), onClick = onAnalyze, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.diag_retry)) }
         }
         is DiagnosticsState.Done -> {
             val r = state.report

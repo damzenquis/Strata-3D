@@ -15,6 +15,7 @@ Openize Drako decoder.
 | `app.strata3d.model` | File parsing and decoding: STL, OBJ, PLY, 3MF, glTF/GLB, `.zip` packages, Draco, meshopt. Produces a `Mesh`. | **No.** Pure JVM, so it is fully unit-testable. |
 | `app.strata3d.render` | `ModelSurfaceView` (GLSurfaceView + gestures), `ModelRenderer` (GL thread), `OrbitCamera`, `Raycaster` and `MeasurePicker` (measurement picking), GLSL `Shaders`. | Yes |
 | `app.strata3d.ui` | `ViewerScreen` (Compose UI), `ViewerViewModel` (state + loading), `theme/` (colours, persisted theme choice). | Yes |
+| `app.strata3d.gaps` | `GapFinder`: the places where a scan's surface is missing. | **No** |
 | `app.strata3d.util` | `FileLocationHelper`: turns content URIs into readable paths. | Yes |
 | `app.strata3d.capture.format` | Capture dataset (v2, reads v1): model, JSON, crash-safe `CaptureStore`, pose maths, COLMAP/nerfstudio export and `.zip`. | **No** |
 | `app.strata3d.capture.shutter` | `SmartShutter` (when to take a photo), `CoverageRings` (coverage dial), `MotionSensors` (sensor thread). | Pure, except `MotionSensors` |
@@ -186,6 +187,22 @@ which is plain Kotlin, so camera behaviour is unit-tested (`OrbitCameraTest`).
 
   On hardware GPUs a second vertex pass is cheap, and the minimal program skips all fragment shading in the count
   pass. Normal viewing and uncapped sections are unaffected.
+
+## Gaps and added photos
+
+- **Search** (`gaps/GapFinder`, pure): corners at the same place are welded, triangles are turned to face outwards, and
+  every closed line of edges with one triangle is the rim of a gap. Its direction says where to photograph from; gaps
+  that face the ground come last. The search runs once, when Gaps is opened, on a background thread that can be stopped
+  at any point. Time grows with the number of triangles, not with the square of the number of pieces.
+- **Outline** (`render/OutlineRenderer`): segments widened on screen by the vertex shader. It has no GL objects until a
+  gap is shown.
+- **Adding photos:** photos taken later carry a `session` number (see [CAPTURE_FORMAT.md](CAPTURE_FORMAT.md)).
+  `CaptureStore.end` remembers where the scan ended, and `restore` goes back to it. A normal new capture is written
+  exactly as before.
+- **Gallery** (`PhotoImports` → `PhotoImport` → `PhotoIntake`): one import at a time for the whole app, kept alive by
+  `ExportJobs`. Each photo is written to `incoming.tmp` (which builds and exports ignore) with `SafeExport`, checked to
+  its end-of-image marker, and then renamed into `images/`. No build starts while photos are being added, and none can
+  be added during a build (`PhotoImports.blocked`).
 
 ## Mesh diagnostics
 

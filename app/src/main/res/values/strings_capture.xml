@@ -72,6 +72,29 @@
     <string name="capture_photo_failed">The last photo couldn\'t be saved. Smart shutter paused</string>
     <string name="capture_no_sensors">This phone has no motion sensors for the smart shutter. Use the manual shutter</string>
     <string name="capture_count">%1$d · 40 or more</string>
+    <!-- Photos added to a finished capture. -->
+    <string name="capture_add_camera">Take more photos</string>
+    <string name="capture_add_gallery">From gallery</string>
+    <plurals name="capture_added">
+        <item quantity="one">%d photo added</item>
+        <item quantity="other">%d photos added</item>
+    </plurals>
+    <plurals name="capture_import_skipped">
+        <item quantity="one">%d couldn\'t be read and was left out.</item>
+        <item quantity="other">%d couldn\'t be read and were left out.</item>
+    </plurals>
+    <string name="capture_importing">Adding photo %1$d of %2$d…</string>
+    <string name="capture_importing_hint">You can leave this page.</string>
+    <string name="capture_import_cancelled">Cancelled. No photos were added.</string>
+    <string name="capture_import_failed">The photos couldn\'t be added.</string>
+    <string name="import_notification">Adding photos to your scan…</string>
+    <string name="capture_add_hint">Don\'t move the object. Start from a side the scan already has, then move to the gap.</string>
+    <string name="capture_side_desc">The side of the model to photograph</string>
+    <string name="capture_tap_side">Tap the object to start</string>
+    <string name="capture_keep_moving_side">Move on to the next angle</string>
+    <string name="capture_leave_added_title">Keep the new photos?</string>
+    <string name="capture_leave_added_body">New photos so far: %1$d. Your first %2$d photos stay either way.</string>
+    <string name="capture_discard_added">Discard new</string>
     <string name="capture_mode_smart">Smart</string>
     <string name="capture_mode_manual">Manual</string>
     <string name="capture_pause_short">Pause</string>

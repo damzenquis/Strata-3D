@@ -1064,6 +1064,14 @@ alter it and redistribute it freely, subject to the following restrictions:
 3. This notice may not be removed or altered from any source distribution.
 
 ------------------------------------------------------------------------
+Strata-3D-c5.6.mobiscan by Jeu1337 (https://github.com/Jeu1337/Strata-3D-c5.6.mobiscan) - AGPL-3.0-or-later
+------------------------------------------------------------------------
+
+Finding the gaps in a scan and adding photos to a finished scan are adapted from this fork of Strata:3D.
+Copyright (c) 2026 Jeu1337
+Licensed under the GNU Affero General Public License, version 3 or later, the same licence as Strata:3D itself.
+
+------------------------------------------------------------------------
 Openize.Drako for Java 26.3.0 (https://github.com/openize-drako/Openize.Drako-for-Java) - MIT License
 ------------------------------------------------------------------------
 

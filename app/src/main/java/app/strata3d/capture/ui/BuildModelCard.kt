@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.strata3d.R
@@ -52,6 +53,7 @@ import java.text.NumberFormat
  *   **Open in viewer**, **Export model**, the review switch and **Build again**;
  * - D: couldn't build: plain reason, technical detail underneath, **Try again**;
  * - F: paused for the user's check of the object box: **Check the box**, **Cancel**.
+ * A and D also offer **Open the earlier model** when an earlier build left one: a build only replaces it once it is done.
  * The "Review the box before building" switch (mockup 2) sits in A and C; it starts off every time.
  *
  * [status] is the capture's last reconstruction; [interrupted] is true when it says "running" but the
@@ -72,6 +74,14 @@ fun BuildModelCard(
     onSize: () -> Unit = {},
     preview: androidx.compose.ui.graphics.ImageBitmap? = null,
     onExport: () -> Unit = {},
+    /** Photos that were added after the model was built. */
+    newPhotos: Int = 0,
+    /** The scan has photos that were added later. */
+    hasAddedPhotos: Boolean = false,
+    /** Photos are being added: no build can start, since it would miss some. */
+    addingPhotos: Boolean = false,
+    /** Opens the model of an earlier build; null when there is none. */
+    onOpenEarlier: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state = when {
@@ -81,10 +91,10 @@ fun BuildModelCard(
     }
     when (state) {
         State.RUNNING -> Building(status!!, onCancel, modifier)
-        State.DONE -> Ready(status!!, size, onSize, preview, onOpen, onExport, review, onReviewChange, onBuild, modifier)
-        State.FAILED -> Failed(if (interrupted) status!!.copy(error = Error.INTERRUPTED) else status!!, onBuild, modifier)
+        State.DONE -> Ready(status!!, size, onSize, preview, onOpen, onExport, newPhotos, !addingPhotos, review, onReviewChange, onBuild, modifier)
+        State.FAILED -> Failed(if (interrupted) status!!.copy(error = Error.INTERRUPTED) else status!!, !addingPhotos, hasAddedPhotos, onBuild, onOpenEarlier, modifier)
         State.REVIEW -> Paused(status!!, onCheckBox, onCancel, modifier)
-        State.CANCELLED, null -> Start(cancelled = state == State.CANCELLED, enabled = !buildingElsewhere, review, onReviewChange, onBuild, modifier)
+        State.CANCELLED, null -> Start(cancelled = state == State.CANCELLED, enabled = !buildingElsewhere && !addingPhotos, review, onReviewChange, onBuild, onOpenEarlier, modifier)
     }
 }
 
@@ -101,7 +111,10 @@ private fun Panel(modifier: Modifier, error: Boolean = false, content: @Composab
 }
 
 @Composable
-private fun Start(cancelled: Boolean, enabled: Boolean, review: Boolean, onReviewChange: (Boolean) -> Unit, onBuild: () -> Unit, modifier: Modifier) {
+private fun Start(
+    cancelled: Boolean, enabled: Boolean, review: Boolean, onReviewChange: (Boolean) -> Unit, onBuild: () -> Unit,
+    onOpenEarlier: (() -> Unit)?, modifier: Modifier,
+) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Panel(Modifier) {
             Text(stringResource(R.string.recon_build_title), style = MaterialTheme.typography.titleSmall)
@@ -110,7 +123,13 @@ private fun Start(cancelled: Boolean, enabled: Boolean, review: Boolean, onRevie
         }
         ReviewSwitch(review, onReviewChange)
         Button(onClick = onBuild, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.recon_build)) }
+        OpenEarlier(onOpenEarlier)
     }
+}
+
+@Composable
+private fun OpenEarlier(onOpen: (() -> Unit)?) {
+    if (onOpen != null) OutlinedButton(onClick = onOpen, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.recon_open_earlier)) }
 }
 
 /** "Review the box before building" (mockup 2): before the first build and next to Build again; off every time. */
@@ -183,7 +202,7 @@ private fun Paused(s: ReconStatus, onCheckBox: () -> Unit, onCancel: () -> Unit,
 @Composable
 private fun Ready(
     s: ReconStatus, size: ModelSize.Record?, onSize: () -> Unit, preview: androidx.compose.ui.graphics.ImageBitmap?,
-    onOpen: () -> Unit, onExport: () -> Unit, review: Boolean, onReviewChange: (Boolean) -> Unit, onBuild: () -> Unit, modifier: Modifier,
+    onOpen: () -> Unit, onExport: () -> Unit, newPhotos: Int, canBuild: Boolean, review: Boolean, onReviewChange: (Boolean) -> Unit, onBuild: () -> Unit, modifier: Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Panel(Modifier) {
@@ -212,6 +231,9 @@ private fun Ready(
             if (s.photos > 0 && s.photos > s.placed) {
                 Text(stringResource(R.string.recon_ready_gaps, s.photos - s.placed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (newPhotos > 0) {
+                Text(pluralStringResource(R.plurals.recon_ready_new_photos, newPhotos, newPhotos), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            }
             // Real size: the model's height x width x depth once sized, otherwise an honest "Size not set".
             val dims = size?.dimensionsMm
             Row(Modifier.fillMaxWidth().clickable(onClick = onSize).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -225,24 +247,31 @@ private fun Ready(
                 Text(stringResource(if (dims != null) R.string.size_edit else R.string.size_add), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
-        Button(onClick = onOpen, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.recon_open)) }
+        // With new photos the next step is building again, so that is the main button then.
+        MainOrOther(main = newPhotos == 0, onOpen, stringResource(R.string.recon_open))
         OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.export_model), modifier = Modifier.padding(start = 8.dp))
         }
         ReviewSwitch(review, onReviewChange)
-        OutlinedButton(onClick = onBuild, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.recon_build_again)) }
+        MainOrOther(main = newPhotos > 0, onBuild, stringResource(R.string.recon_build_again), enabled = canBuild)
     }
 }
 
 @Composable
-private fun Failed(s: ReconStatus, onBuild: () -> Unit, modifier: Modifier) {
+private fun MainOrOther(main: Boolean, onClick: () -> Unit, text: String, enabled: Boolean = true) {
+    if (main) Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(text) }
+    else OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(text) }
+}
+
+@Composable
+private fun Failed(s: ReconStatus, canBuild: Boolean, hasAddedPhotos: Boolean, onBuild: () -> Unit, onOpenEarlier: (() -> Unit)?, modifier: Modifier) {
     val context = LocalContext.current
     val message = when (s.error) {
         Error.UNSUPPORTED_DEVICE -> R.string.recon_err_unsupported
         Error.LOW_STORAGE -> R.string.recon_err_storage
         Error.LOW_MEMORY -> R.string.recon_err_memory
-        Error.TOO_FEW_PHOTOS_PLACED -> R.string.recon_err_placed
+        Error.TOO_FEW_PHOTOS_PLACED -> if (hasAddedPhotos) R.string.recon_err_placed_added else R.string.recon_err_placed
         Error.NO_OBJECT -> R.string.recon_err_no_object
         Error.TAP_OUTSIDE -> R.string.recon_err_tap
         Error.INTERRUPTED -> R.string.recon_err_interrupted
@@ -255,7 +284,8 @@ private fun Failed(s: ReconStatus, onBuild: () -> Unit, modifier: Modifier) {
             val detail = listOfNotNull(s.stage?.let { ReconService.stageText(context, s.copy(steps = 0)) }, s.detail).joinToString(" · ")
             if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
         }
-        if (s.error != Error.UNSUPPORTED_DEVICE) Button(onClick = onBuild, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.recon_try_again)) }
+        if (s.error != Error.UNSUPPORTED_DEVICE) Button(onClick = onBuild, enabled = canBuild, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.recon_try_again)) }
+        OpenEarlier(onOpenEarlier)
     }
 }
 

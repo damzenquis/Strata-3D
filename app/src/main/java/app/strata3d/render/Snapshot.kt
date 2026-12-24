@@ -21,6 +21,7 @@ data class GpuLimits(
  *
  * @param transparent clear to fully transparent and omit the grid (a real alpha-channel image).
  * @param background RGB clear colour when not transparent.
+ * @param outline include the outline of a gap ([OutlineRenderer]).
  * @param edgeScale edge-line width multiplier, normally the output scale relative to the screen.
  */
 class SnapshotRequest(
@@ -30,6 +31,7 @@ class SnapshotRequest(
     val background: FloatArray,
     val showGrid: Boolean,
     val edgeScale: Float,
+    val outline: Boolean = false,
 )
 
 /** Premultiplied RGBA pixels, bottom row first (OpenGL order). */

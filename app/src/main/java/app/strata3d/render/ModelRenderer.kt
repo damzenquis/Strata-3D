@@ -24,6 +24,8 @@ enum class RenderMode(internal val shaderValue: Int) { SHADED(0), SHADED_EDGES(1
 class ModelRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer {
 
     @Volatile var renderMode = RenderMode.SHADED
+    /** Pixels per dp, for lines of a fixed width on screen. */
+    @Volatile var density = 1f
     /** Show photo colours for models that have them (otherwise the plain model colour). */
     @Volatile var photoColours = true
     @Volatile var showGrid = true
@@ -180,7 +182,13 @@ class ModelRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer {
         }
     }
 
+    /** The outline of a gap (two points per segment), or null for none. Only in snapshots that ask for it. */
+    fun setOutline(lines: FloatArray?) = outline.set(lines)
+
+    private val outline = OutlineRenderer()
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        outline.onContextCreated()
         // A new EGL context invalidates every previous GL object handle.
         meshVao = 0; meshVbo = 0; meshVertexCount = 0
         uvVbo = 0; colourTextures = IntArray(0); colourParts = emptyList()
@@ -255,6 +263,7 @@ class ModelRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer {
         }
         if (showGrid && gridMinorVertices + gridMajorVertices > 0) drawGrid()
         if (diagBoundaryVertices + diagNonManifoldVertices + diagFlippedVertices > 0) drawDiagnostics()
+        outline.draw(mvp, surfaceWidth, surfaceHeight, density)
         if (measureVertexCount > 0) drawMeasurement()
         if (stillAnimating) onNeedsFrame?.invoke()
     }
@@ -613,6 +622,7 @@ class ModelRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer {
             if (!request.transparent && request.showGrid && gridMinorVertices + gridMajorVertices > 0) {
                 drawSnapshotGrid(w, h, request.edgeScale, bg)
             }
+            if (request.outline) outline.draw(mvp, w, h, w / 180f)
             // Measurement guides are interaction overlays and are never exported.
 
             // Resolve multisampling and read back.

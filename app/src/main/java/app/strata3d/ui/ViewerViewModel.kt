@@ -159,6 +159,9 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
 
     private val recentStore = RecentFilesStore(application)
 
+    /** The tour of the places a scan is missing. */
+    val gapTool = GapTool(viewModelScope)
+
     init {
         // Remove temporary snapshot files left over from earlier sessions (off the main thread).
         viewModelScope.launch(Dispatchers.IO) { SnapshotExporter.cleanUp(application) }
@@ -231,6 +234,7 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
         diagnosticsJob?.cancel()
+        gapTool.close()
         loadJob = viewModelScope.launch {
             try {
                 val outcome = withContext(Dispatchers.IO) {
@@ -291,6 +295,7 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 val loaded = outcome.model
                 _state.update { it.copy(model = loaded, loading = false, loadingName = null) }
+                gapTool.setMesh(loaded.mesh)
                 // Record in Recent Files (permissions persisted only where Android grants them), then ask the
                 // UI for a thumbnail of what is now on screen.
                 val entry = recentStore.record(
@@ -396,7 +401,15 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setModelColor(color: ModelColor) = _state.update { it.copy(modelColor = color) }
 
+    /** Opens or closes the tour of the gaps. The measuring and section panels would share its place, so they close. */
+    fun toggleGapTool() {
+        if (_state.value.isMeasuring) toggleMeasureMode()
+        if (_state.value.section != null) toggleSection()
+        gapTool.toggle()
+    }
+
     fun toggleMeasureMode() {
+        gapTool.close()
         _state.update {
             val next = !it.isMeasuring
             it.copy(
@@ -494,6 +507,7 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
      */
     fun toggleSection() {
         val opening = _state.value.section == null
+        if (opening) gapTool.close()
         _state.update { it.copy(section = if (opening) SectionState() else null) }
         val d = _state.value.diagnostics
         if (opening && (d == DiagnosticsState.NotAnalyzed || d is DiagnosticsState.Failed)) {
@@ -538,6 +552,7 @@ class ViewerViewModel(application: Application) : AndroidViewModel(application) 
         loadJob?.cancel()
         diagnosticsJob?.cancel()
         if (cacheModelFile.exists()) cacheModelFile.delete()
+        gapTool.setMesh(null)
         _state.update {
             it.copy(
                 model = null,

@@ -1,0 +1,1 @@
+* New: a Support button on the home screen opens the Ko-fi page in your browser

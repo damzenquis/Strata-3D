@@ -47,11 +47,6 @@ object PoseMath {
 
     fun transpose(m: DoubleArray) = doubleArrayOf(m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8])
 
-    fun mul(a: DoubleArray, b: DoubleArray) = DoubleArray(9) { i ->
-        val r = i / 3; val c = i % 3
-        a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]
-    }
-
     fun apply(m: DoubleArray, v: Vec3) = Vec3(
         m[0] * v.x + m[1] * v.y + m[2] * v.z,
         m[3] * v.x + m[4] * v.y + m[5] * v.z,

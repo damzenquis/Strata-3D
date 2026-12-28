@@ -83,7 +83,6 @@
     <string name="info_location">Location</string>
     <string name="source_uri">Source URI</string>
     <string name="copy_path">Copy path</string>
-    <string name="copy_uri">Copy URI</string>
     <string name="location_copied">Location copied to clipboard</string>
     <string name="download_as_new_file">Download as new file</string>
     <string name="file_saved">Saved to %1$s</string>
@@ -92,7 +91,6 @@
     <string name="measure_instruction_p1">Tap the first point</string>
     <string name="measure_instruction_p2">Tap the second point</string>
     <string name="measure_title">Measurement</string>
-    <string name="measure_distance">Distance</string>
     <string name="measure_clear">Clear</string>
     <string name="measure_done">Done</string>
     <string name="diag_title">Mesh check</string>

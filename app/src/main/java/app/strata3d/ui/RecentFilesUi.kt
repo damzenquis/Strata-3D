@@ -1,6 +1,5 @@
 package app.strata3d.ui
 
-import app.strata3d.ui.theme.accentText
 import app.strata3d.ui.theme.accentTextButtonColors
 
 import android.content.Context

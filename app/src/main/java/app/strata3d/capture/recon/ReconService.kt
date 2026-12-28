@@ -102,7 +102,7 @@ class ReconService : Service() {
 
     private fun notification(text: String): Notification {
         val nm = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
+        if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.recon_channel), NotificationManager.IMPORTANCE_LOW))
         }
         val cancel = PendingIntent.getService(

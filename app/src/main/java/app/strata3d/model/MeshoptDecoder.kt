@@ -4,7 +4,6 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 class MeshoptDecodeException(message: String, cause: Throwable? = null) : ModelParseException(message, cause)

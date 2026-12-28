@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import app.strata3d.R
 import app.strata3d.capture.CameraXCapture
 import app.strata3d.capture.PhotoImports
-import app.strata3d.capture.format.CaptureStore
 import app.strata3d.capture.recon.ModelSize
 import app.strata3d.capture.recon.ReconStatus
 import app.strata3d.capture.shutter.CoverageRings

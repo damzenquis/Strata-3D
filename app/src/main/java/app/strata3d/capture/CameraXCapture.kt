@@ -1,7 +1,6 @@
 package app.strata3d.capture
 
 import android.annotation.SuppressLint
-import android.app.ActivityManager
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.os.Build

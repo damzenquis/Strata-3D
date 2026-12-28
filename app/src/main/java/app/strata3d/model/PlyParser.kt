@@ -239,7 +239,6 @@ object PlyParser {
                         indices.clear()
                         for (pi in element.properties.indices) {
                             if (pi == layout.faceListIndex) {
-                                val listProp = element.properties[pi]
                                 val n = tokenizer.next()?.toIntOrNull()
                                     ?: throw PlyParseException("Invalid face index count in PLY")
                                 repeat(n) {

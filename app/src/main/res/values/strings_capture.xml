@@ -26,7 +26,6 @@
     <string name="capture_device_report">Device report</string>
     <string name="capture_back">Back</string>
     <string name="capture_copy">Copy</string>
-    <string name="capture_copied">Copied</string>
     <string name="cancel">Cancel</string>
     <string name="save">Save</string>
     <string name="close">Close</string>
@@ -61,7 +60,6 @@
     <string name="capture_summary_missing_low">Missing: some low angles.</string>
     <string name="capture_summary_missing_mid">Missing: some angles from above.</string>
     <string name="capture_summary_complete">Every side is covered.</string>
-    <string name="capture_summary_next">Reconstruction arrives in a later update.</string>
 
     <!-- CameraX capture: object tap, smart shutter (approved mockups A–E, 2026-11-11). -->
     <string name="capture_tap_object">Tap the object you\'re capturing to start</string>

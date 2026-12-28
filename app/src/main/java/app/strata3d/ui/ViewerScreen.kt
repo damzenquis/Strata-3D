@@ -1,5 +1,9 @@
 package app.strata3d.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.widget.Toast
+import androidx.core.net.toUri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.material.icons.outlined.BrokenImage
@@ -99,6 +103,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.outlined.CenterFocusStrong
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Coffee
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Folder
@@ -117,7 +122,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -125,9 +129,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -1191,6 +1192,7 @@ private fun PanelItem(
 
 @Composable
 private fun EmptyState(onOpen: () -> Unit, onCapture: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1208,11 +1210,21 @@ private fun EmptyState(onOpen: () -> Unit, onCapture: () -> Unit, modifier: Modi
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        // Both as wide as the wider one.
+        // All as wide as the widest one.
         Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Button(
-                onClick = onOpen,
+                onClick = { openSupportPage(context) },
                 colors = ButtonDefaults.buttonColors(containerColor = BrandCyan, contentColor = OnBrandCyan),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Outlined.Coffee, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.info_support))
+            }
+            OutlinedButton(
+                onClick = onOpen,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.accentText),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.accentText),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(Icons.Outlined.FolderOpen, contentDescription = null)
@@ -1230,6 +1242,15 @@ private fun EmptyState(onOpen: () -> Unit, onCapture: () -> Unit, modifier: Modi
                 Text(stringResource(R.string.capture_object))
             }
         }
+    }
+}
+
+/** Opens the Ko-fi page in the user's browser; the app itself never goes online. */
+private fun openSupportPage(context: Context) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, context.getString(R.string.support_url).toUri()))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.support_no_browser, Toast.LENGTH_LONG).show()
     }
 }
 

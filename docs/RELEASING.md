@@ -20,7 +20,8 @@ one for every release that reaches users.
    The certificate SHA-256 must be `d3be4f5085b90752ad0a190005b92f48b65544679a870ac5b333c4cabecea07a`.
 6. Smoke-test the release APK on a device (see the checklist in [TESTING.md](TESTING.md)).
 7. Commit: `Strata:3D vX.Y.Z`. Tag: `git tag -a vX.Y.Z -m "Strata:3D vX.Y.Z"`. Push the branch and the tag.
-8. Publish the release on GitHub with the APK attached, named `Strata-3D-vX.Y.Z.apk`, and its SHA-256 in the notes:
+8. Publish the release on GitHub with the APK attached, named `Strata-3D-vX.Y.Z.apk`, and its SHA-256 in the notes.
+   The app's update check relies on this tag and file name:
    ```bash
    cp app/build/outputs/apk/release/app-release.apk Strata-3D-vX.Y.Z.apk
    sha256sum Strata-3D-vX.Y.Z.apk

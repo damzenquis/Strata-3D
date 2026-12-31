@@ -65,12 +65,8 @@ class CaptureFormatTest {
         assertEquals(-0.58, t.center.y, 1e-12)
         val m = manifest().copy(id = "x", target = t)
         assertEquals(t, CaptureJson.decodeManifest(CaptureJson.encodeManifest(m)).target)
-        val bigger = t.withRadius(0.2)
-        assertEquals(t.base, bigger.base)
-        assertEquals(-0.5, bigger.center.y, 1e-12)
-        // A two-view target has no base and resizes in place.
+        // A two-view target has no base.
         val p = CaptureTarget(Vec3(0.0, 0.0, -0.5), 0.1)
-        assertEquals(p.center, p.withRadius(0.3).center)
         assertEquals(Placement.TWO_VIEW, CaptureJson.decodeManifest(CaptureJson.encodeManifest(m.copy(target = p))).target!!.placement)
     }
 
@@ -146,21 +142,6 @@ class CaptureFormatTest {
         assertEquals(k640.cx, c.first, 1e-9); assertEquals(k640.cy, c.second, 1e-9)
         // Looking down -x with +y up, the camera's right (+x) is world -z, so a point at world -z lands right of centre.
         assertTrue(PoseMath.project(pose, k640, Vec3(0.0, 0.0, -0.5))!!.first > k640.cx)
-    }
-
-    @Test fun poseInterpolationIsLinearInPositionAndSphericalInRotation() {
-        val a = Pose(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0)
-        val yaw90 = Pose(1.0, 2.0, -3.0, 0.0, sin(PI / 4), 0.0, cos(PI / 4))
-        val mid = PoseMath.interpolate(a, yaw90, 0.5)
-        assertEquals(0.5, mid.tx, 1e-12); assertEquals(1.0, mid.ty, 1e-12); assertEquals(-1.5, mid.tz, 1e-12)
-        // Halfway between 0 and 90 degrees about +y is 45 degrees.
-        assertEquals(sin(PI / 8), mid.qy, 1e-9); assertEquals(cos(PI / 8), mid.qw, 1e-9)
-        val start = PoseMath.interpolate(a, yaw90, 0.0)
-        assertEquals(0.0, start.tx, 1e-12); assertEquals(1.0, start.qw, 1e-12)
-        // The same rotation written with the opposite sign must not spin the long way round.
-        val negated = yaw90.copy(qy = -yaw90.qy, qw = -yaw90.qw)
-        val mid2 = PoseMath.interpolate(a, negated, 0.5)
-        assertEquals(cos(PI / 8), kotlin.math.abs(mid2.qw), 1e-9)
     }
 
     // ---- store ----

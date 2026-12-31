@@ -94,28 +94,6 @@ object PoseMath {
         return (k.fx * c.x / c.z + k.cx) to (k.fy * c.y / c.z + k.cy)
     }
 
-    /**
-     * Pose between [a] (t = 0) and [b] (t = 1): linear in position, spherical-linear in rotation. Used when ARCore
-     * skips a camera frame and a photo's pose lies between two reported frames.
-     */
-    fun interpolate(a: Pose, b: Pose, t: Double): Pose {
-        val u = t.coerceIn(0.0, 1.0)
-        var bx = b.qx; var by = b.qy; var bz = b.qz; var bw = b.qw
-        var dot = a.qx * bx + a.qy * by + a.qz * bz + a.qw * bw
-        if (dot < 0) { bx = -bx; by = -by; bz = -bz; bw = -bw; dot = -dot } // shortest arc
-        val (wa, wb) = if (dot > 0.9995) {
-            (1 - u) to u
-        } else {
-            val theta = kotlin.math.acos(dot.coerceIn(-1.0, 1.0))
-            val sinT = kotlin.math.sin(theta)
-            (kotlin.math.sin((1 - u) * theta) / sinT) to (kotlin.math.sin(u * theta) / sinT)
-        }
-        var qx = wa * a.qx + wb * bx; var qy = wa * a.qy + wb * by; var qz = wa * a.qz + wb * bz; var qw = wa * a.qw + wb * bw
-        val n = sqrt(qx * qx + qy * qy + qz * qz + qw * qw)
-        qx /= n; qy /= n; qz /= n; qw /= n
-        return Pose(a.tx + (b.tx - a.tx) * u, a.ty + (b.ty - a.ty) * u, a.tz + (b.tz - a.tz) * u, qx, qy, qz, qw)
-    }
-
     /** Angle in radians between two unit-ish vectors. */
     fun angleBetween(a: Vec3, b: Vec3): Double {
         val d = (a.normalized().dot(b.normalized())).coerceIn(-1.0, 1.0)

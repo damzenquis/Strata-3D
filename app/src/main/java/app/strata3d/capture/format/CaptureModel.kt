@@ -158,9 +158,6 @@ data class CaptureTarget(
         /** A bubble resting on a surface at [base]. */
         fun onSurface(base: Vec3, radius: Double) = CaptureTarget(base + Vec3(0.0, radius, 0.0), radius, base, Placement.SURFACE)
     }
-
-    /** The same target with another radius (a surface bubble keeps its base and grows upwards). */
-    fun withRadius(r: Double) = if (base != null) onSurface(base, r) else copy(radius = r)
 }
 
 enum class CaptureState(val id: String) {

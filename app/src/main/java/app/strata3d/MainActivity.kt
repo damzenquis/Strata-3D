@@ -24,6 +24,7 @@ import app.strata3d.ui.ViewerScreen
 import app.strata3d.ui.ViewerViewModel
 import app.strata3d.ui.theme.StrataTheme
 import app.strata3d.ui.theme.ThemePreferences
+import app.strata3d.update.UpdateOnOpen
 
 class MainActivity : ComponentActivity() {
 
@@ -74,6 +75,7 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                 )
+                UpdateOnOpen()
             }
         }
     }

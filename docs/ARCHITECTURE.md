@@ -5,7 +5,7 @@ activities:
 - `MainActivity`, the viewer;
 - `CaptureActivity`, guided capture, kept separate so that the camera loads only when capture opens.
 
-It has no network access and no database. Its one runtime dependency beyond AndroidX (including CameraX) is the
+It has no database, and only the `update` package uses the network: it asks GitHub for the latest version's number. Its one runtime dependency beyond AndroidX (including CameraX) is the
 Openize Drako decoder.
 
 ## Packages
@@ -17,9 +17,9 @@ Openize Drako decoder.
 | `app.strata3d.ui` | `ViewerScreen` (Compose UI), `ViewerViewModel` (state + loading), `theme/` (colours, persisted theme choice). | Yes |
 | `app.strata3d.gaps` | `GapFinder`: the places where a scan's surface is missing. | **No** |
 | `app.strata3d.util` | `FileLocationHelper`: turns content URIs into readable paths. | Yes |
+| `app.strata3d.update` | `Updates` compares this version with the latest GitHub release; `UpdateUi` is the Update window and the check on opening. Nothing else depends on it, and its failures stay inside it. | Yes |
 | `app.strata3d.capture.format` | Capture dataset (v2, reads v1): model, JSON, crash-safe `CaptureStore`, pose maths, COLMAP/nerfstudio export and `.zip`. | **No** |
 | `app.strata3d.capture.shutter` | `SmartShutter` (when to take a photo), `CoverageRings` (coverage dial), `MotionSensors` (sensor thread). | Pure, except `MotionSensors` |
-| `app.strata3d.capture.quality` | `Sharpness` (variance of the Laplacian). | **No** |
 | `app.strata3d.capture.camera` | `CameraGeometry` (tap mapping, intrinsics; pure), `DeviceGuards` (heat, storage). | Partly |
 | `app.strata3d.capture` / `.capture.ui` | `CameraXCapture` (CameraX, sensors, shutter, writing), `CaptureActivity` with library, capture and summary screens, `BuildModelCard`. | Yes |
 | `app.strata3d.capture.recon` | On-device reconstruction: `ReconPlan` and `ReconStatus` (pure), `ReconRunner` (runs the pipeline tools), `ReconService` (foreground service, process `:recon`). | Partly |

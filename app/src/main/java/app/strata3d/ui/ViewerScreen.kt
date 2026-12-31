@@ -115,6 +115,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material.icons.outlined.Straighten
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -177,6 +178,7 @@ import app.strata3d.capture.format.CaptureStore
 import app.strata3d.gaps.Vec3
 import app.strata3d.render.ModelSurfaceView
 import app.strata3d.render.RenderMode
+import app.strata3d.update.UpdateDialog
 import java.io.File
 import java.text.NumberFormat
 import kotlin.math.abs
@@ -914,6 +916,8 @@ private fun SettingsPanel(
     BackHandler(enabled = visible, onBack = onDismiss)
     var infoPage by remember { mutableStateOf<InfoPage?>(null) }
     infoPage?.let { InfoPageDialog(it, onDismiss = { infoPage = null }) }
+    var showUpdate by remember { mutableStateOf(false) }
+    if (showUpdate) UpdateDialog(onDismiss = { showUpdate = false })
 
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
@@ -1041,6 +1045,9 @@ private fun SettingsPanel(
                         InfoPage.LICENSE to Icons.Outlined.Gavel,
                     ).forEach { (page, icon) ->
                         PanelItem(icon = icon, label = stringResource(page.title), onClick = { infoPage = page })
+                        if (page == InfoPage.SUPPORT) {
+                            PanelItem(icon = Icons.Outlined.SystemUpdate, label = stringResource(R.string.update), onClick = { showUpdate = true })
+                        }
                     }
                 }
             }
@@ -1245,7 +1252,7 @@ private fun EmptyState(onOpen: () -> Unit, onCapture: () -> Unit, modifier: Modi
     }
 }
 
-/** Opens the Ko-fi page in the user's browser; the app itself never goes online. */
+/** Opens the Ko-fi page in the user's browser. */
 private fun openSupportPage(context: Context) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, context.getString(R.string.support_url).toUri()))

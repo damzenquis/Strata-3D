@@ -7,7 +7,7 @@
 <p align="center">
   A fast, lightweight, open-source 3D viewer and scanner for Android.<br>
   Scan real objects into textured 3D models, entirely on your phone.<br>
-  No ads, no trackers, no network access.
+  No ads, no trackers. Your files stay on your phone.
 </p>
 
 <p align="center">
@@ -57,8 +57,11 @@
   the camera or from the gallery and build again.
 - **Real size and export:** give the object's height or width and the model is scaled to it; export it as GLB (colours
   inside, opens at real size) or OBJ (.zip), or export a capture's photos as a `.zip` with COLMAP files.
-- **Private by design:** no internet permission, no analytics, no ads. The camera is used only on the capture
-  screen, and photos and models stay on the phone unless you share them.
+- **Update check:** when a new version is out, the app says so when you open it, with a button to download it. You can
+  also look under **Update** in the settings menu.
+- **Private by design:** no analytics, no ads. The app uses the internet only to ask GitHub for the latest version's
+  number, when you open it or its Update window, and works the same without a connection. The camera is used only on the
+  capture screen, and photos and models stay on the phone unless you share them.
 - **Help, Credits and License** are in the settings menu.
 
 ## Install
@@ -90,6 +93,7 @@ app/src/main/java/app/strata3d/
   ui/       Jetpack Compose screens, view model, theme
   gaps/     Finding the places a scan is missing (pure, unit-tested)
   util/     Android helpers (file locations)
+  update/   The check for a new version, the only part that uses the internet
   capture/  Scanning: dataset format, smart shutter and coverage, CameraX camera, on-device reconstruction, screens
 tools/      Icon builder, test-model generator, meshopt helpers
 tools/recon Build scripts and patches for the on-device reconstruction tools

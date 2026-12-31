@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Update window (update/UpdateUi.kt), from the settings menu or when the app finds a new version. -->
+    <string name="update">Update</string>
+    <string name="update_installed">Installed: version %1$s</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_none">You have the latest version.</string>
+    <string name="update_available">Version %1$s is available.</string>
+    <string name="update_no_release">No published version was found.</string>
+    <string name="update_failed">Could not check for updates. Check your internet connection.</string>
+    <string name="update_note">A model is being built. Let it finish before you install the new version.</string>
+    <string name="update_download">Download %1$s</string>
+    <string name="update_retry">Try again</string>
+    <string name="update_no_browser">No browser found. The address is %1$s</string>
+</resources>

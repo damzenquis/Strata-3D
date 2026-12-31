@@ -1,4 +1,4 @@
-Strata:3D is a fast, lightweight, open-source 3D model viewer for Android. No ads, no trackers, and no internet permission.
+Strata:3D is a fast, lightweight, open-source 3D model viewer for Android. No ads and no trackers. The internet is used only to check for a new version.
 
 <b>Formats</b>
 * STL (binary and ASCII), including CAD exports with unusual headers
@@ -29,3 +29,4 @@ Strata:3D is a fast, lightweight, open-source 3D model viewer for Android. No ad
 * Recent Files: reopen your last models in one tap
 * Open models from the file picker, "Open with" in any file manager, or the Share sheet
 * Light and dark themes with a one-tap toggle that remembers your choice
+* Update check: the app tells you when a new version is out

@@ -13,7 +13,7 @@
     <string name="support_url" translatable="false">https://ko-fi.com/damzenquis</string>
     <string name="support_no_browser">No browser found. The address is ko-fi.com/damzenquis</string>
 
-    <string name="about_body">Strata:3D is a 3D viewer and scanner that works entirely on your phone. Open STL, OBJ, PLY, 3MF, glTF and GLB models to turn, measure, slice, check and save them. Or capture a real object: walk around it with the camera, and the app builds a textured 3D model from your photos right on the phone, with no internet connection and no account. Your files and photos never leave your phone unless you choose to share them.</string>
+    <string name="about_body">Strata:3D is a 3D viewer and scanner that works entirely on your phone. Open STL, OBJ, PLY, 3MF, glTF and GLB models to turn, measure, slice, check and save them. Or capture a real object: walk around it with the camera, and the app builds a textured 3D model from your photos right on the phone, with no internet connection and no account. Your files and photos never leave your phone unless you choose to share them. The app goes online only to check for a new version.</string>
     <string name="about_thanks">See Credits for a full list of every project this app was built on. Thanks, and enjoy!</string>
 
     <string name="license_copyright">Copyright (C) 2026 David Morales</string>

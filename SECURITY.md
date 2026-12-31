@@ -2,7 +2,7 @@
 
 ## Scope
 
-Strata:3D has no internet permission and collects no data. Its main attack surface is **untrusted model files**:
+Strata:3D collects no data. It uses the internet only to ask GitHub for the latest version's number. Its main attack surface is **untrusted model files**:
 a malicious STL, OBJ, PLY, 3MF, glTF, GLB or ZIP could try to crash the app, exhaust memory, or hang it.
 
 Parsers must reject malformed input with a clear error. Crashes, hangs or excessive memory use caused by a

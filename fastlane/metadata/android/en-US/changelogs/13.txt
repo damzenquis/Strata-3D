@@ -1,0 +1,2 @@
+* New: the app tells you when a new version is out; see also Update in the settings menu
+* The app now has the internet permission, used only for this check

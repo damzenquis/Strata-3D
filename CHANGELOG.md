@@ -8,6 +8,17 @@ summary in `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` for ap
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-30
+
+### Added
+- **Update,** in the settings menu below Support: shows the installed version and whether there is a newer one, with a
+  button to download it in your browser. The app also checks when you open it, and says something only when there is a
+  newer version. For this it now has the internet permission; it asks GitHub for the latest version's number and sends
+  nothing about you, your phone's model or your files.
+
+### Changed
+- Tidied the project: code, libraries and pictures that nothing used are gone. The app works as before.
+
 ## [0.10.1] - 2026-12-27
 
 ### Added
@@ -349,7 +360,8 @@ The releases below were made by the original project, before the fork.
 ### [0.1.0]
 - Initial release: binary and ASCII STL, OpenGL ES 3.0 renderer with Solid, Edges and Wireframe modes, model metrics.
 
-[Unreleased]: https://github.com/damzenquis/Strata-3D/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/damzenquis/Strata-3D/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/damzenquis/Strata-3D/compare/v0.10.1...v0.10.2
 [0.10.1]: https://github.com/damzenquis/Strata-3D/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/damzenquis/Strata-3D/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/damzenquis/Strata-3D/compare/v0.9.0...v0.9.1

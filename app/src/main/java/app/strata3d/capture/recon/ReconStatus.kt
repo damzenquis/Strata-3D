@@ -35,6 +35,8 @@ data class ReconStatus(
     val placed: Int = 0,
     /** Vertices of the finished model. */
     val vertices: Int = 0,
+    /** Of a photo check: the model is built right after it. */
+    val buildNext: Boolean = false,
 ) {
     enum class State(val id: String) {
         RUNNING("running"), DONE("done"), FAILED("failed"), CANCELLED("cancelled"),
@@ -71,6 +73,7 @@ data class ReconStatus(
         if (photos > 0) field("photos", photos)
         if (placed > 0) field("placed", placed)
         if (vertices > 0) field("vertices", vertices)
+        if (buildNext) field("buildNext", 1)
     }.toString()
 
     companion object {
@@ -92,6 +95,7 @@ data class ReconStatus(
                 photos = o.get("photos").asInt() ?: 0,
                 placed = o.get("placed").asInt() ?: 0,
                 vertices = o.get("vertices").asInt() ?: 0,
+                buildNext = o.get("buildNext").asInt() == 1,
             )
         }
     }

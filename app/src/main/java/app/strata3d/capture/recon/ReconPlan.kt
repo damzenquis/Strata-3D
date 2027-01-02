@@ -113,6 +113,12 @@ object ReconPlan {
         fun texture(scene: String, mesh: String, prefix: String) = listOf("$scene::undistorted", mesh, prefix)
     }
 
+    /** True when SfM's output ends with not having found two photos to start from. */
+    fun nothingToStartFrom(logEnd: String): Boolean = logEnd.contains("Error finding initial pair") || nothingMatches(logEnd)
+
+    /** True when no photo matches any other; trying again can't change that. */
+    fun nothingMatches(logEnd: String): Boolean = logEnd.contains("No matching image pairs")
+
     /** Executable name per tool, as packaged in the APK (lib<name>.so in the native-library folder). */
     fun library(tool: String) = "libmve_$tool.so"
 

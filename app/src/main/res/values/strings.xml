@@ -64,7 +64,7 @@
     <string name="model_color">Model colour</string>
     <string name="close_model">Close model</string>
     <string name="empty_title">No model loaded</string>
-    <string name="empty_body">Open an STL, OBJ, PLY, 3MF, glTF or GLB file from your device, or use \"Open with\" / \"Share\" from any file manager.</string>
+    <string name="empty_body">Open an STL, OBJ, PLY, 3MF, glTF, GLB, STEP or DXF file from your device, or use \"Open with\" / \"Share\" from any file manager.</string>
     <string name="loading">Loading…</string>
     <string name="loading_named">Loading %1$s…</string>
     <string name="mode_solid_desc">Solid view</string>
@@ -76,7 +76,7 @@
     <string name="info_area">Surface area</string>
     <string name="info_file_size">File size</string>
     <string name="info_load_time">Load time</string>
-    <string name="info_units_note">glTF and 3MF files declare their units. STL, OBJ and PLY files don\'t, so millimetres are assumed until you choose the units in the measurement tool. Volume is only accurate for watertight meshes.</string>
+    <string name="info_units_note">glTF, 3MF and STEP files declare their units. STL, OBJ and PLY files don\'t, so millimetres are assumed until you choose the units in the measurement tool. Volume is only accurate for watertight meshes.</string>
     <string name="info_units">Units</string>
     <string name="gestures_hint">Drag to rotate · two fingers to pan · pinch to zoom · double-tap to reset</string>
     <string name="file_location">File location</string>

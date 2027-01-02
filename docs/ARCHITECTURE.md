@@ -12,7 +12,7 @@ Openize Drako decoder.
 
 | Package | Responsibility | Android? |
 |---|---|---|
-| `app.strata3d.model` | File parsing and decoding: STL, OBJ, PLY, 3MF, glTF/GLB, `.zip` packages, Draco, meshopt. Produces a `Mesh`. | **No.** Pure JVM, so it is fully unit-testable. |
+| `app.strata3d.model` | File parsing and decoding: STL, OBJ, PLY, 3MF, glTF/GLB, STEP, DXF, `.zip` packages, Draco, meshopt. Produces a `Mesh`. | **No.** Pure JVM, so it is fully unit-testable. |
 | `app.strata3d.render` | `ModelSurfaceView` (GLSurfaceView + gestures), `ModelRenderer` (GL thread), `OrbitCamera`, `Raycaster` and `MeasurePicker` (measurement picking), GLSL `Shaders`. | Yes |
 | `app.strata3d.ui` | `ViewerScreen` (Compose UI), `ViewerViewModel` (state + loading), `theme/` (colours, persisted theme choice). | Yes |
 | `app.strata3d.gaps` | `GapFinder`: the places where a scan's surface is missing. | **No** |
@@ -20,6 +20,7 @@ Openize Drako decoder.
 | `app.strata3d.update` | `Updates` compares this version with the latest GitHub release; `UpdateUi` is the Update window and the check on opening. Nothing else depends on it, and its failures stay inside it. | Yes |
 | `app.strata3d.capture.format` | Capture dataset (v2, reads v1): model, JSON, crash-safe `CaptureStore`, pose maths, COLMAP/nerfstudio export and `.zip`. | **No** |
 | `app.strata3d.capture.shutter` | `SmartShutter` (when to take a photo), `CoverageRings` (coverage dial), `MotionSensors` (sensor thread). | Pure, except `MotionSensors` |
+| `app.strata3d.capture.quality` | Advice while scanning: `SurfaceCheck` (plain, striped or shiny), `ObjectSize` (object too small in the picture), `BlurCheck`. They work on a plain pixel array, `Picture`. | **No** |
 | `app.strata3d.capture.camera` | `CameraGeometry` (tap mapping, intrinsics; pure), `DeviceGuards` (heat, storage). | Partly |
 | `app.strata3d.capture` / `.capture.ui` | `CameraXCapture` (CameraX, sensors, shutter, writing), `CaptureActivity` with library, capture and summary screens, `BuildModelCard`. | Yes |
 | `app.strata3d.capture.recon` | On-device reconstruction: `ReconPlan` and `ReconStatus` (pure), `ReconRunner` (runs the pipeline tools), `ReconService` (foreground service, process `:recon`). | Partly |
@@ -353,6 +354,10 @@ manual capture, with a message saying so.
 (tilted down less than 35 degrees) and upper (looking down from above). The heading can drift by a few degrees over a
 long capture; the dial is guidance, not a measurement.
 
+**Advice (`capture.quality`).** The tap looks at the preview: a surface with too few distinct spots asks before the first
+photo, with Scan anyway. Each saved photo is checked for blur (the middle, at full resolution) and for the object's share
+of the picture. Photos are always kept, and a check that fails is skipped: advice never stops a scan.
+
 **Threads:**
 
 | Thread | Work |
@@ -407,6 +412,11 @@ adds OpenMVS's `InterfaceCOLMAP`, `DensifyPointCloud` and `ReconstructMesh`, pac
 | Building the surface | omvs_mesh | Delaunay graph-cut surface, reduced to about 100,000 faces when larger |
 | Removing the surface underneath | groundcut | Only when a surface was found: low, up-facing faces below 2 % of the camera distance |
 | Cleaning up / Adding colour | meshclean: removes only stray pieces under 2 % of the vertices (`-t0`, no confidence values; `-n`, no thin-triangle collapsing), then texrecon | The model is written to `<capture>/model.tmp` and renamed to `model/` only when complete |
+
+**Photo check.** After photos are taken or added, `ReconRunner` runs with `check`: it stops once the photos are placed,
+writes how many fit to `files/recon/<id>/check.json`, and keeps the scene. A build of the same photos goes on from there
+(`PhotoCheck.reusable`), so nothing is computed twice. Build model during a check queues the build. A check never interrupts
+a build, and only the newest check keeps its scene.
 
 **Box review.** With "Review the box before building" on, `ReconRunner` stops after `objbox` with state `review`,
 keeping the scene, and the service exits: nothing runs while the user decides. A notification opens the capture.

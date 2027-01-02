@@ -11,6 +11,8 @@ and normals stored in the file are read past and ignored.
 | **3MF** | `.3mf` | Mesh objects; build-item transforms; `<components>` (multi-part objects, nested); Production extension parts referenced by `p:path` (Bambu Studio, Orca Slicer); any ZIP entry order | Beam lattices, slices, volumetric data |
 | **glTF 2.0** | `.gltf`, `.glb` | Scenes, node hierarchy (TRS and matrix); triangles, strips and fans; 8/16/32-bit indices; interleaved buffers; sparse accessors; embedded `data:` buffers; separate `.bin` files (see below) | Morph targets and skinning (the rest pose is shown); points and lines are skipped |
 | **glTF compression** | | `KHR_draco_mesh_compression`, `EXT_meshopt_compression`, `KHR_meshopt_compression` (vertex codec v0 and v1, all filters), `KHR_mesh_quantization` | |
+| **STEP** | `.step`, `.stp` | AP203, AP214, AP242; solids, shells and surfaces; planes, cylinders, cones, spheres, tori, B-splines (also rational), extruded, revolved and offset surfaces; assemblies; millimetres, inches and other units; AP242 triangles. Curves become triangles that stay within about 0.2 % of the exact size | Colours, drawings and notes, wireframe-only files, files over 120 MB |
+| **DXF** | `.dxf` | Text DXF with `3DFACE`, polyface and polygon meshes, `MESH`, and inserted blocks | Flat drawings, binary DXF, AutoCAD's own solids (`3DSOLID`) |
 | **ZIP packages** | `.zip` | A model plus the files it references, at any depth; macOS `__MACOSX` entries are ignored | Archives over 1 GB unpacked |
 
 ## glTF files with separate `.bin` files
@@ -32,7 +34,8 @@ cm², volumes in cm³). The unit of the file's coordinates comes from, in order:
 1. **Your choice** in the measurement card (Units chip), remembered per file in Recent Files. Use it when a file
    declares the wrong unit, or to give an STL/OBJ/PLY its real scale.
 2. **The file:** glTF/GLB is always metres (glTF 2.0 specification); 3MF declares its unit in the `unit` attribute
-   (micron, millimeter, centimeter, inch, foot or meter; millimetres when absent).
+   (micron, millimeter, centimeter, inch, foot or meter; millimetres when absent); STEP is converted to millimetres while
+   loading; DXF can name its unit (`$INSUNITS`).
 3. **Assumed millimetres** for STL, OBJ and PLY, which store no unit. The app labels these values "assumed", and
    snapshot captions leave the unit out.
 

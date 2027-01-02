@@ -42,7 +42,7 @@ internal object ZipPackage {
 
         val modelPath = ModelParser.MODEL_EXTENSIONS.firstNotNullOfOrNull { ext ->
             entries.keys.filter { it.lowercase().endsWith(".$ext") }.minByOrNull { it.count { c -> c == '/' } }
-        } ?: throw ZipPackageException("The .zip does not contain a supported 3D model (STL, OBJ, PLY, 3MF, glTF or GLB)")
+        } ?: throw ZipPackageException("The .zip does not contain a supported 3D model (STL, OBJ, PLY, 3MF, glTF, GLB, STEP or DXF)")
 
         val folder = modelPath.substringBeforeLast('/', "")
         val byLowerPath = entries.mapKeys { it.key.lowercase() }

@@ -127,7 +127,7 @@ class CaptureActivity : ComponentActivity() {
                         onFinished = { savedId ->
                             library.refresh()
                             when {
-                                savedId != null -> { summaryId = savedId; screen = Screen.SUMMARY }
+                                savedId != null -> { summaryId = savedId; screen = Screen.SUMMARY; library.startCheck(savedId) }
                                 addTo != null -> { summaryId = addTo; screen = Screen.SUMMARY }   // couldn't be opened
                                 returnToViewer -> finish()
                                 else -> screen = Screen.LIBRARY

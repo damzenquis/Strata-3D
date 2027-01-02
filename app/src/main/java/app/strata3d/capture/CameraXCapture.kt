@@ -2,6 +2,10 @@ package app.strata3d.capture
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Rect
 import android.hardware.camera2.CameraCharacteristics
 import android.os.Build
 import android.os.Handler
@@ -36,6 +40,10 @@ import app.strata3d.capture.format.IntrinsicsSource
 import app.strata3d.capture.format.ObjectTap
 import app.strata3d.capture.format.SensorOrientation
 import app.strata3d.capture.format.StoredCapture
+import app.strata3d.capture.quality.BlurCheck
+import app.strata3d.capture.quality.ObjectSize
+import app.strata3d.capture.quality.Picture
+import app.strata3d.capture.quality.SurfaceCheck
 import app.strata3d.capture.shutter.CoverageRings
 import app.strata3d.capture.shutter.DeviceOrientation
 import app.strata3d.capture.shutter.MotionSensors
@@ -76,6 +84,9 @@ class CameraXCapture(
     /** A short message over the camera; null when there is nothing to say. */
     enum class Notice { NONE, TAP_OBJECT, KEEP_MOVING, HOLD_STEADY, SAVING_PHOTO, PAUSED, MANUAL, HOT, LOW_STORAGE, PHOTO_FAILED, NO_SENSORS }
 
+    /** Advice about the photos, shown for a few seconds next to the [Notice]. */
+    enum class Hint { NONE, MOVE_CLOSER, BLURRED }
+
     data class UiState(
         val phase: Phase = Phase.STARTING,
         val mode: Mode = Mode.SMART,
@@ -99,6 +110,13 @@ class CameraXCapture(
         val hot: Boolean = false,
         val errorMessage: String? = null,
         val savedCaptureId: String? = null,
+        /** The tapped object stands on something that is hard to scan: ask before the first photo. */
+        val hardSurface: Boolean = false,
+        /** The user went to change the surface; the next tap checks it again. */
+        val changingSurface: Boolean = false,
+        val hint: Hint = Hint.NONE,
+        /** Increments with every hint, so the same one can be shown again. */
+        val hintCount: Int = 0,
     )
 
     private val _state = MutableStateFlow(UiState())
@@ -137,6 +155,16 @@ class CameraXCapture(
     private var previewView: PreviewView? = null
     private var resumed = false
     private var lastProgressPublishNs = 0L
+    /** The surface was found good, or the user chose to scan anyway. */
+    private var surfaceSettled = false
+    private var lookingAtSurface = false
+    /** What [scanAnyway] continues with. */
+    private var pendingTap: Triple<ObjectTap, Float, Float>? = null
+    // io thread.
+    private val blur = BlurCheck()
+    /** The object as last recognised in a picture; null when it couldn't be told from its surroundings. */
+    private var objectSeen: ObjectSize.Seen? = null
+    private var photosSinceCloser = 0
     /** Sensor thread: the ring-full vibration was given for the next photo. */
     @Volatile private var buzzedForNext = false
 
@@ -274,7 +302,66 @@ class CameraXCapture(
         }
         val o = sensors.latest
         val tap = ObjectTap(u, v, SystemClock.elapsedRealtimeNanos(), o?.toSensorOrientation())
+        if (lookingAtSurface || _state.value.hardSurface) return
+        val shown = try { view.bitmap } catch (e: Exception) { Log.w(TAG, "no preview picture", e); null }
+        if (shown == null) { startScan(tap, x, y); return }
+        lookingAtSurface = true
+        val settled = surfaceSettled
+        runIo {
+            var hard = false; var seen: ObjectSize.Seen? = null
+            try {
+                // Only the camera picture, without the bars around it.
+                val sx = shown.width / view.width.toFloat(); val sy = shown.height / view.height.toFloat()
+                val left = (content.left * sx).toInt().coerceIn(0, shown.width - 1); val top = (content.top * sy).toInt().coerceIn(0, shown.height - 1)
+                val w = (content.width * sx).toInt().coerceIn(1, shown.width - left); val h = (content.height * sy).toInt().coerceIn(1, shown.height - top)
+                val picture = Picture(w, h, IntArray(w * h).also { shown.getPixels(it, 0, w, left, top, w, h) })
+                seen = ObjectSize.at(picture, u, v)
+                if (!settled) {
+                    val distinct = SurfaceCheck.distinctPercent(picture, u, v)
+                    hard = distinct < SurfaceCheck.HARD_BELOW
+                    Log.i(TAG, "surface: ${"%.1f".format(java.util.Locale.ROOT, distinct)} % distinct; object: ${seen?.share}")
+                }
+            } catch (e: Throwable) {   // a check that fails never stops a scan
+                Log.w(TAG, "looking at the surface", e)
+            }
+            objectSeen = seen
+            main.post {
+                lookingAtSurface = false
+                if (hard) {
+                    pendingTap = Triple(tap, x, y)
+                    _state.update { it.copy(hardSurface = true) }
+                } else {
+                    surfaceSettled = true
+                    startScan(tap, x, y)
+                    if (seen != null && seen.share < ObjectSize.TOO_SMALL_BELOW) show(Hint.MOVE_CLOSER)
+                }
+            }
+        }
+    }
+
+    /** The user starts on the surface that was found hard to scan. */
+    fun scanAnyway() {
+        val (tap, x, y) = pendingTap ?: return
+        pendingTap = null; surfaceSettled = true
+        _state.update { it.copy(hardSurface = false, changingSurface = false) }
+        startScan(tap, x, y)
+    }
+
+    /** The user changes the surface first: the next tap on the object checks it again. */
+    fun checkSurfaceAgain() {
+        pendingTap = null
+        _state.update { it.copy(hardSurface = false, changingSurface = true) }
+    }
+
+    private fun show(hint: Hint) = _state.update { it.copy(hint = hint, hintCount = it.hintCount + 1) }
+
+    /** The hint was on the screen long enough. */
+    fun hintShown() = _state.update { it.copy(hint = Hint.NONE) }
+
+    /** Marks the object and arms the shutter. Main thread. */
+    private fun startScan(tap: ObjectTap, x: Float, y: Float) {
         synchronized(lock) {
+            if (photoCount > 0 || finishing || shutdownRequested) return
             if (capture == null) {
                 if (guards.freeBytes() < DeviceGuards.MIN_FREE_TO_START) {
                     _state.update { it.copy(notice = Notice.LOW_STORAGE) }
@@ -297,7 +384,7 @@ class CameraXCapture(
     }
 
     private fun startCapturing(x: Float, y: Float) = _state.update {
-        it.copy(phase = Phase.CAPTURING, tapX = x, tapY = y, notice = if (it.mode == Mode.SMART) Notice.HOLD_STEADY else Notice.MANUAL)
+        it.copy(phase = Phase.CAPTURING, changingSurface = false, tapX = x, tapY = y, notice = if (it.mode == Mode.SMART) Notice.HOLD_STEADY else Notice.MANUAL)
     }
 
     /** Switches between the smart shutter and the manual button for this capture. */
@@ -401,6 +488,7 @@ class CameraXCapture(
                     false
                 }
                 photoDone(ok, orientation)
+                if (ok && !synchronized(lock) { finishing }) lookAtPhoto(file)
             }
 
             override fun onError(e: ImageCaptureException) {
@@ -410,6 +498,43 @@ class CameraXCapture(
             }
         })
     }
+
+    /**
+     * Says so when a saved photo is blurred or the object is small in it. The photo is kept either way: the checks
+     * can be wrong, and the reconstruction leaves out what it can't use. io thread.
+     */
+    private fun lookAtPhoto(file: File) {
+        try {
+            val blurred = middleOf(file)?.let { blur.isBlurred(it) } == true
+            val before = objectSeen
+            var small = false
+            if (before != null) {
+                val b = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = 8 })
+                val now = b?.let { ObjectSize.find(it.toPicture(), before) }
+                b?.recycle()
+                if (now != null) { objectSeen = ObjectSize.Seen(now.share, before.color); small = now.share < ObjectSize.TOO_SMALL_BELOW }
+            }
+            photosSinceCloser++
+            when {
+                blurred -> show(Hint.BLURRED)
+                small && photosSinceCloser >= CLOSER_EVERY -> { photosSinceCloser = 0; show(Hint.MOVE_CLOSER) }
+            }
+        } catch (e: Throwable) {
+            Log.w(TAG, "looking at ${file.name}", e)
+        }
+    }
+
+    /** The middle of the photo in [file] at full resolution. */
+    private fun middleOf(file: File): Picture? {
+        @Suppress("DEPRECATION") val decoder = BitmapRegionDecoder.newInstance(file.path, false) ?: return null
+        return try {
+            val side = minOf(BlurCheck.CROP, decoder.width, decoder.height)
+            val x = (decoder.width - side) / 2; val y = (decoder.height - side) / 2
+            decoder.decodeRegion(Rect(x, y, x + side, y + side), null)?.let { b -> b.toPicture().also { b.recycle() } }
+        } finally { decoder.recycle() }
+    }
+
+    private fun Bitmap.toPicture() = Picture(width, height, IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) })
 
     /** Appends the frame line and updates the manifest. io thread. */
     private fun recordFrame(c: StoredCapture, index: Int, file: File, firedNs: Long, o: DeviceOrientation?, manual: Boolean) {
@@ -603,6 +728,8 @@ class CameraXCapture(
         CameraGeometry.intrinsics(w, h, activeW, activeH, pixelArrayW, focalMm, sensorWidthMm, calibration)
 
     companion object {
+        /** "Move closer" is repeated at most once in this many photos. */
+        private const val CLOSER_EVERY = 4
         private const val TAG = "CameraXCapture"
         const val PREFS = "capture"
         /** Smart (default) or manual shutter, as chosen in the capture settings. */

@@ -24,8 +24,8 @@
 
 ## Features
 
-- **Seven formats:** binary and ASCII **STL**, **OBJ**, **PLY**, **3MF** (including multi-part slicer projects),
-  and **glTF / GLB**. See [docs/FORMATS.md](docs/FORMATS.md) for exactly what is supported.
+- **Nine formats:** binary and ASCII **STL**, **OBJ**, **PLY**, **3MF** (including multi-part slicer projects),
+  **glTF / GLB**, **STEP** and **DXF** (3D faces). See [docs/FORMATS.md](docs/FORMATS.md) for exactly what is supported.
 - **Compressed glTF:** Draco, meshopt and quantized geometry, sparse accessors, and glTFs with separate `.bin`
   files (pick the files together, or open a `.zip`).
 - **Fast:** multi-million-triangle models with OpenGL ES 3.0 and 4× MSAA. A 1,000,000-triangle STL parses in
@@ -50,6 +50,8 @@
   each time you've moved far enough and hold the phone steady, with a short buzz when it's time to pause (or press the
   shutter yourself). A coverage dial shows which angles are still missing. Works on any phone with a camera; the smart
   shutter needs a gyroscope.
+- **Help while you scan:** a short how-to before each new scan, a warning when the surface is hard to scan, hints when the
+  object is too small in the picture or a photo is blurry, and a check of how many photos fit together before you build.
 - **Build the 3D model on the phone:** the photos become a textured model in a few minutes, with no internet: camera
   placement (MVE), dense reconstruction and surface (OpenMVS), and colour from the photos (mvs-texturing). Progress,
   Cancel, and an optional check of the box around the object before building. Needs a 64-bit ARM phone.
@@ -103,6 +105,10 @@ docs/       Architecture, formats, capture format, testing and release guides
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the pieces fit together.
 
 ## Roadmap
+
+### 0.11.0
+- [x] **STEP and DXF:** the viewer opens models from CAD programs
+- [x] **Help while you scan:** how-to, hints, and a check of the photos before you build
 
 ### 0.10.0
 - [x] **Gap finder and Add photos:** see what a scan is missing, photograph it, and build again

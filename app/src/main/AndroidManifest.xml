@@ -67,6 +67,14 @@
                 <data android:mimeType="model/gltf-binary" />
                 <data android:mimeType="application/sla" />
                 <data android:mimeType="application/vnd.ms-pki.stl" />
+                <data android:mimeType="model/step" />
+                <data android:mimeType="model/x-step" />
+                <data android:mimeType="application/step" />
+                <data android:mimeType="application/x-step" />
+                <data android:mimeType="image/vnd.dxf" />
+                <data android:mimeType="image/x-dxf" />
+                <data android:mimeType="application/dxf" />
+                <data android:mimeType="application/x-dxf" />
                 <data android:mimeType="application/x-navistyle" />
             </intent-filter>
 
@@ -111,6 +119,18 @@
                 <data android:pathPattern=".*\\.GLB" />
                 <data android:pathPattern=".*\\..*\\.glb" />
                 <data android:pathPattern=".*\\..*\\.GLB" />
+                <data android:pathPattern=".*\\.step" />
+                <data android:pathPattern=".*\\.STEP" />
+                <data android:pathPattern=".*\\..*\\.step" />
+                <data android:pathPattern=".*\\..*\\.STEP" />
+                <data android:pathPattern=".*\\.stp" />
+                <data android:pathPattern=".*\\.STP" />
+                <data android:pathPattern=".*\\..*\\.stp" />
+                <data android:pathPattern=".*\\..*\\.STP" />
+                <data android:pathPattern=".*\\.dxf" />
+                <data android:pathPattern=".*\\.DXF" />
+                <data android:pathPattern=".*\\..*\\.dxf" />
+                <data android:pathPattern=".*\\..*\\.DXF" />
             </intent-filter>
 
             <!-- Share sheet. -->
@@ -128,6 +148,14 @@
                 <data android:mimeType="model/gltf-binary" />
                 <data android:mimeType="application/sla" />
                 <data android:mimeType="application/vnd.ms-pki.stl" />
+                <data android:mimeType="model/step" />
+                <data android:mimeType="model/x-step" />
+                <data android:mimeType="application/step" />
+                <data android:mimeType="application/x-step" />
+                <data android:mimeType="image/vnd.dxf" />
+                <data android:mimeType="image/x-dxf" />
+                <data android:mimeType="application/dxf" />
+                <data android:mimeType="application/x-dxf" />
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
 
@@ -146,6 +174,14 @@
                 <data android:mimeType="model/gltf-binary" />
                 <data android:mimeType="application/sla" />
                 <data android:mimeType="application/vnd.ms-pki.stl" />
+                <data android:mimeType="model/step" />
+                <data android:mimeType="model/x-step" />
+                <data android:mimeType="application/step" />
+                <data android:mimeType="application/x-step" />
+                <data android:mimeType="image/vnd.dxf" />
+                <data android:mimeType="image/x-dxf" />
+                <data android:mimeType="application/dxf" />
+                <data android:mimeType="application/x-dxf" />
                 <data android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>

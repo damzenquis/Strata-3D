@@ -26,45 +26,86 @@ import java.io.File
  */
 class ReconService : Service() {
 
+    private class Job(val id: String, val action: String, val review: Boolean) {
+        val check get() = action == ACTION_CHECK
+    }
+
     @Volatile private var runner: ReconRunner? = null
-    private var worker: Thread? = null
+    // Guarded by this.
+    private var running: Job? = null
+    private var next: Job? = null
+    private var lastStart = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_CANCEL -> { runner?.cancel(); return START_NOT_STICKY }
-            ACTION_START, ACTION_RESUME -> {
+            ACTION_CANCEL -> synchronized(this) {
+                next = null; runner?.cancel()
+                lastStart = startId
+                if (running == null) stopSelf(startId)
+                return START_NOT_STICKY
+            }
+            ACTION_START, ACTION_RESUME, ACTION_CHECK -> {
                 val id = intent.getStringExtra(EXTRA_CAPTURE_ID) ?: return START_NOT_STICKY
-                if (worker != null) {
-                    Log.w(TAG, "already reconstructing; ignoring $id")
-                    return START_NOT_STICKY
+                val job = Job(id, intent.action!!, intent.getBooleanExtra(EXTRA_REVIEW, false))
+                synchronized(this) {
+                    lastStart = startId
+                    val now = running
+                    if (now != null) {
+                        // Every start must be answered with startForeground; the notification is up already.
+                        startInForeground(notification(getString(if (now.check) R.string.check_running else R.string.recon_notification_starting), now.check))
+                        // A check makes room: for a build of the same scan it finishes first (the build goes on from
+                        // it), anything else ends it. A check never interrupts or displaces a build.
+                        if (now.check && !(job.check && (now.id == id || next?.check == false))) {
+                            next = job
+                            if (!job.check && now.id == id) runner?.buildNext() else runner?.cancel()
+                        } else Log.w(TAG, "busy with ${now.id}; ignoring $id")
+                        return START_NOT_STICKY
+                    }
+                    startInForeground(notification(getString(if (job.check) R.string.check_running else R.string.recon_notification_starting), job.check))
+                    startJobs(job)
                 }
-                startInForeground(notification(getString(R.string.recon_notification_starting)))
-                startJob(id, review = intent.getBooleanExtra(EXTRA_REVIEW, false), resume = intent.action == ACTION_RESUME)
             }
         }
         return START_NOT_STICKY
     }
 
-    private fun startJob(captureId: String, review: Boolean, resume: Boolean) {
-        val captureDir = File(File(filesDir, CaptureStore.DIR), captureId)
-        val r = ReconRunner(captureDir, workRoot(this), File(applicationInfo.nativeLibraryDir))
-        runner = r
+    /** Runs [first], and then what was asked for meanwhile. */
+    private fun startJobs(first: Job) {
+        running = first
         val wake = (getSystemService(Context.POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "strata3d:recon")
-        worker = Thread({
+        Thread({
             wake.acquire(MAX_JOB_MS)
+            var job: Job? = first
             try {
-                val final = r.run(review = review, resume = resume) { s -> updateNotification(s) }
-                if (final.state == ReconStatus.State.REVIEW) postReviewNotification(captureId)
+                while (job != null) {
+                    val now: Job = job
+                    val r = ReconRunner(File(File(filesDir, CaptureStore.DIR), now.id), workRoot(this), File(applicationInfo.nativeLibraryDir))
+                    synchronized(this) { runner = r; if (next != null && now.check) r.cancel() }
+                    if (now.check) PhotoCheck.freeOthers(workRoot(this), now.id)
+                    val final = r.run(review = now.review, resume = now.action == ACTION_RESUME, check = now.check) { s -> updateNotification(s, now.check) }
+                    if (final.state == ReconStatus.State.REVIEW) postReviewNotification(now.id)
+                    job = synchronized(this) {
+                        runner = null
+                        next.also { next = null; if (it == null) end() else running = it }
+                    }
+                }
+            } catch (e: Throwable) {
+                Log.e(TAG, "job", e)
+                synchronized(this) { next = null; runner = null; end() }
             } finally {
                 if (wake.isHeld) wake.release()
-                runner = null; worker = null
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
             }
-        }, "strata-recon").apply { start() }
+        }, "strata-recon").start()
+    }
+
+    /** Nothing left to do: stops, unless a start that hasn't arrived yet is on its way. Guarded by this. */
+    private fun end() {
+        running = null
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf(lastStart)
     }
 
     private fun startInForeground(n: Notification) {
@@ -73,12 +114,10 @@ class ReconService : Service() {
         if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, n, type) else startForeground(NOTIFICATION_ID, n)
     }
 
-    private fun updateNotification(s: ReconStatus) {
-        val text = when (s.state) {
-            ReconStatus.State.RUNNING -> stageText(this, s)
-            else -> return
-        }
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text))
+    private fun updateNotification(s: ReconStatus, check: Boolean) {
+        if (s.state != ReconStatus.State.RUNNING) return
+        val text = if (check) getString(R.string.check_running) else stageText(this, s)
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(text, check))
     }
 
     /** Mockup G: the build is paused for the user's check; tapping opens the capture. Nothing is running. */
@@ -100,7 +139,7 @@ class ReconService : Service() {
         getSystemService(NotificationManager::class.java).notify(REVIEW_NOTIFICATION_ID, n)
     }
 
-    private fun notification(text: String): Notification {
+    private fun notification(text: String, check: Boolean = false): Notification {
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.recon_channel), NotificationManager.IMPORTANCE_LOW))
@@ -111,7 +150,7 @@ class ReconService : Service() {
         )
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_recon)
-            .setContentTitle(getString(R.string.recon_notification_title))
+            .setContentTitle(getString(if (check) R.string.check_notification_title else R.string.recon_notification_title))
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -124,6 +163,7 @@ class ReconService : Service() {
         const val ACTION_START = "app.strata3d.recon.START"
         const val ACTION_CANCEL = "app.strata3d.recon.CANCEL"
         const val ACTION_RESUME = "app.strata3d.recon.RESUME"
+        const val ACTION_CHECK = "app.strata3d.recon.CHECK"
         const val EXTRA_CAPTURE_ID = "captureId"
         /** Boolean: pause after the object box for the user's check. */
         const val EXTRA_REVIEW = "review"
@@ -151,6 +191,13 @@ class ReconService : Service() {
             ContextCompat.startForegroundService(
                 context, Intent(context, ReconService::class.java).setAction(ACTION_START)
                     .putExtra(EXTRA_CAPTURE_ID, captureId).putExtra(EXTRA_REVIEW, review),
+            )
+        }
+
+        /** Finds out how many photos of [captureId] fit together ([PhotoCheck]). */
+        fun check(context: Context, captureId: String) {
+            ContextCompat.startForegroundService(
+                context, Intent(context, ReconService::class.java).setAction(ACTION_CHECK).putExtra(EXTRA_CAPTURE_ID, captureId),
             )
         }
 

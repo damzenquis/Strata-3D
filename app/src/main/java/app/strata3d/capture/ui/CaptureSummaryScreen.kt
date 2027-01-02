@@ -50,6 +50,7 @@ import app.strata3d.R
 import app.strata3d.capture.CameraXCapture
 import app.strata3d.capture.PhotoImports
 import app.strata3d.capture.recon.ModelSize
+import app.strata3d.capture.recon.PhotoCheck
 import app.strata3d.capture.recon.ReconStatus
 import app.strata3d.capture.shutter.CoverageRings
 import app.strata3d.capture.shutter.DeviceOrientation
@@ -99,6 +100,7 @@ fun CaptureSummaryScreen(
             else -> resources.getQuantityString(R.plurals.capture_added, r.added, r.added)
         }
         PhotoImports.shown(end)
+        if (r != null && r.added > 0) captureId?.let(viewModel::startCheck)
         messageScope.launch { snackbar.showSnackbar(text) }
     }
 
@@ -106,12 +108,19 @@ fun CaptureSummaryScreen(
     // building, otherwise every few seconds.
     var recon by remember { mutableStateOf<ReconStatus?>(null) }
     var reconAlive by remember { mutableStateOf(false) }
+    var check by remember { mutableStateOf<ReconStatus?>(null) }
+    var checking by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(captureId) {
         val id = captureId ?: return@LaunchedEffect
+        var looks = 0
         while (true) {
             val (s, alive) = withContext(Dispatchers.IO) { viewModel.reconStatus(id) to viewModel.reconServiceRunning() }
-            recon = s; reconAlive = alive
-            kotlinx.coroutines.delay(if (s?.state == ReconStatus.State.RUNNING || alive) 1000 else 3000)
+            val (found, now) = withContext(Dispatchers.IO) { viewModel.photoCheck(id) to if (alive) viewModel.checkingNow() else null }
+            // One job at a time: a build that says it runs while photos are checked was stopped with the app.
+            recon = if (s?.state == ReconStatus.State.RUNNING && now != null) s.copy(state = ReconStatus.State.FAILED, error = ReconStatus.Error.INTERRUPTED) else s
+            reconAlive = alive; check = found; checking = now
+            // Often at first: the photo check starts as this screen opens.
+            kotlinx.coroutines.delay(if (looks++ < 10) 300 else if (s?.state == ReconStatus.State.RUNNING || alive) 1000 else 3000)
         }
     }
     // Android 13+: ask once for notification permission when building starts; building works either way.
@@ -220,10 +229,18 @@ fun CaptureSummaryScreen(
                 value = withContext(Dispatchers.IO) { java.io.File(capture.dir, MODEL).isFile }
             }
             val adding = importing?.takeIf { it.captureId == capture.id }
+            val checkingHere = check?.takeIf { it.state == ReconStatus.State.RUNNING && checking == capture.id }
+            // A result counts until the photos change or a build has said more.
+            val checked = check?.takeIf { c ->
+                c.state == ReconStatus.State.DONE && c.photos == m.frameCount && !(running && reconAlive) && recon?.state != ReconStatus.State.REVIEW &&
+                    (recon?.updatedAt ?: 0) < c.updatedAt && adding == null
+            }
+            val addPhotos = { if (checkingHere != null) viewModel.cancelBuild(); onAddPhotos(capture.id) }
+            (checkingHere ?: checked)?.let { PhotoCheckCard(it, onSkip = viewModel::cancelBuild, onAddPhotos = addPhotos) }
             BuildModelCard(
                 status = recon,
                 interrupted = running && !reconAlive,
-                buildingElsewhere = reconAlive && !running,
+                buildingElsewhere = reconAlive && !running && checking == null,
                 review = review,
                 onReviewChange = { review = it },
                 onBuild = { build(capture.id) },
@@ -237,7 +254,8 @@ fun CaptureSummaryScreen(
                 onExport = { exporting = true },
                 newPhotos = newPhotos,
                 hasAddedPhotos = addedPhotos > 0,
-                addingPhotos = adding != null,
+                addingPhotos = adding != null || checkingHere?.buildNext == true,
+                buildAnyway = checked != null && PhotoCheck.result(checked.placed, checked.photos) == PhotoCheck.Result.FEW,
                 onOpen = { recon?.model?.let(open) },
                 onOpenEarlier = if (earlier) { { open(MODEL) } } else null,
             )
@@ -253,11 +271,11 @@ fun CaptureSummaryScreen(
                 // Not while a build reads the photos.
                 val canAdd = importing == null && recon?.state != ReconStatus.State.REVIEW && !(running && reconAlive)
                 ButtonRow {
-                    OutlinedButton(onClick = { onAddPhotos(capture.id) }, enabled = canAdd, contentPadding = ButtonRowPadding) {
+                    OutlinedButton(onClick = addPhotos, enabled = canAdd, contentPadding = ButtonRowPadding) {
                         Icon(Icons.Outlined.AddAPhoto, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(stringResource(R.string.capture_add_camera), modifier = Modifier.padding(start = 8.dp))
                     }
-                    OutlinedButton(onClick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = canAdd, contentPadding = ButtonRowPadding) {
+                    OutlinedButton(onClick = { if (checkingHere != null) viewModel.cancelBuild(); gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = canAdd, contentPadding = ButtonRowPadding) {
                         Text(stringResource(R.string.capture_add_gallery))
                     }
                 }

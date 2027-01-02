@@ -6,6 +6,7 @@ Strata:3D is a fast, lightweight, open-source 3D model viewer for Android. No ad
 * PLY: ASCII and binary, as written by 3D scanners
 * 3MF: including multi-part objects and Bambu Studio / Orca Slicer project files
 * glTF and GLB: including Draco, meshopt and quantized compression
+* STEP: solids, curved faces and assemblies; DXF: 3D faces and meshes
 * glTFs with a separate .bin file: select the files together, or open a .zip
 
 <b>Viewing</b>

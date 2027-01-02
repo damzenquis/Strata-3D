@@ -76,6 +76,36 @@ class CaptureLibraryViewModel(app: Application) : AndroidViewModel(app) {
         app.strata3d.capture.recon.ReconService.start(getApplication(), id, review)
     }
 
+    /** The capture's last photo check, or null. Blocking. */
+    fun photoCheck(id: String): app.strata3d.capture.recon.ReconStatus? =
+        app.strata3d.capture.recon.PhotoCheck.read(app.strata3d.capture.recon.ReconService.workRoot(getApplication()), id)
+
+    /** The capture whose photos are being checked now. Blocking. */
+    fun checkingNow(): String? = if (!reconServiceRunning()) null
+        else app.strata3d.capture.recon.PhotoCheck.running(app.strata3d.capture.recon.ReconService.workRoot(getApplication()))
+
+    /**
+     * Finds out how many photos of the capture fit together, after they were taken or added. Not when that is known
+     * already, or when there are too few to build from. A check that can't start is left out: it is only advice.
+     */
+    fun startCheck(id: String) {
+        viewModelScope.launch {
+            val wanted = withContext(Dispatchers.IO) {
+                val photos = File(store.dirOf(id), CaptureStore.IMAGES).listFiles { f -> f.name.endsWith(".jpg") }?.size ?: 0
+                val built = reconStatus(id); val checked = photoCheck(id)
+                photos >= app.strata3d.capture.recon.ReconRunner.MIN_PHOTOS && built?.photos != photos &&
+                    built?.state != app.strata3d.capture.recon.ReconStatus.State.REVIEW &&
+                    !(checked?.state == app.strata3d.capture.recon.ReconStatus.State.DONE && checked.photos == photos)
+            }
+            if (!wanted || PhotoImports.running.value?.captureId == id) return@launch
+            try {
+                app.strata3d.capture.recon.ReconService.check(getApplication(), id)
+            } catch (e: Exception) {
+                Log.w(TAG, "photo check not started", e)
+            }
+        }
+    }
+
     /** Continues a build paused for review, with the box saved by the review screen. */
     fun resumeBuild(id: String) = app.strata3d.capture.recon.ReconService.resume(getApplication(), id)
 
@@ -138,6 +168,11 @@ class CaptureLibraryViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 PhotoImports.cancelAndWait(capture.id)
+                // A check still reading its photos ends first, or it would leave its files behind.
+                if (checkingNow() == capture.id) {
+                    cancelBuild()
+                    for (i in 0 until 50) { if (checkingNow() != capture.id) break; kotlinx.coroutines.delay(100) }
+                }
                 store.delete(capture.dir)
                 // Its reconstruction status, logs and any scene kept for review go with it.
                 java.io.File(app.strata3d.capture.recon.ReconService.workRoot(getApplication()), capture.id).deleteRecursively()

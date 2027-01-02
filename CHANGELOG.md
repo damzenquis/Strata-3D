@@ -8,6 +8,20 @@ summary in `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` for ap
 
 ## [Unreleased]
 
+### Added
+- **Opens STEP and DXF:** CAD files with flat and curved faces and whole assemblies, in their real size. DXF files need 3D faces or
+  meshes; flat drawings are refused with a message.
+- **How to take the photos:** a drawing before every new scan shows the two ways to photograph and which ring each one fills.
+  Tap the rings to see it again.
+- **Advice while scanning:** the app says so when the surface is hard to scan (plain, striped or shiny) before the first photo,
+  when the object is too small in the picture, and when a photo is blurry. It never stops you.
+- **Photo check:** right after a scan the app finds out how many photos fit together, before a long build. The build goes on
+  from there, so the check costs no extra time.
+
+### Changed
+- The rings on the camera screen fill in the direction you walk. They used to fill the other way round.
+- A scan whose photos don't match at all is reported as too few photos that fit, not as a failed step.
+
 ## [0.10.2] - 2026-12-30
 
 ### Added

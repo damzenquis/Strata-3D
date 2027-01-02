@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.strata3d.R
 import app.strata3d.capture.recon.ModelSize
+import app.strata3d.capture.recon.PhotoCheck
 import app.strata3d.capture.recon.ReconPlan.Stage
 import app.strata3d.capture.recon.ReconService
 import app.strata3d.capture.recon.ReconStatus
@@ -82,6 +83,8 @@ fun BuildModelCard(
     addingPhotos: Boolean = false,
     /** Opens the model of an earlier build; null when there is none. */
     onOpenEarlier: (() -> Unit)? = null,
+    /** The photo check found too few photos that fit: building is still possible, but not the advice. */
+    buildAnyway: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val state = when {
@@ -94,7 +97,7 @@ fun BuildModelCard(
         State.DONE -> Ready(status!!, size, onSize, preview, onOpen, onExport, newPhotos, !addingPhotos, review, onReviewChange, onBuild, modifier)
         State.FAILED -> Failed(if (interrupted) status!!.copy(error = Error.INTERRUPTED) else status!!, !addingPhotos, hasAddedPhotos, onBuild, onOpenEarlier, modifier)
         State.REVIEW -> Paused(status!!, onCheckBox, onCancel, modifier)
-        State.CANCELLED, null -> Start(cancelled = state == State.CANCELLED, enabled = !buildingElsewhere && !addingPhotos, review, onReviewChange, onBuild, onOpenEarlier, modifier)
+        State.CANCELLED, null -> Start(cancelled = state == State.CANCELLED, enabled = !buildingElsewhere && !addingPhotos, review, onReviewChange, onBuild, onOpenEarlier, buildAnyway, modifier)
     }
 }
 
@@ -113,7 +116,7 @@ private fun Panel(modifier: Modifier, error: Boolean = false, content: @Composab
 @Composable
 private fun Start(
     cancelled: Boolean, enabled: Boolean, review: Boolean, onReviewChange: (Boolean) -> Unit, onBuild: () -> Unit,
-    onOpenEarlier: (() -> Unit)?, modifier: Modifier,
+    onOpenEarlier: (() -> Unit)?, buildAnyway: Boolean, modifier: Modifier,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Panel(Modifier) {
@@ -122,8 +125,36 @@ private fun Start(
             if (cancelled) Text(stringResource(R.string.recon_cancelled_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         ReviewSwitch(review, onReviewChange)
-        Button(onClick = onBuild, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.recon_build)) }
+        MainOrOther(main = !buildAnyway, onBuild, stringResource(if (buildAnyway) R.string.check_build_anyway else R.string.recon_build), enabled = enabled)
         OpenEarlier(onOpenEarlier)
+    }
+}
+
+/** Whether the photos fit together: found out right after they were taken, before a long build. */
+@Composable
+fun PhotoCheckCard(check: ReconStatus, onSkip: () -> Unit, onAddPhotos: () -> Unit, modifier: Modifier = Modifier) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    if (check.state == State.RUNNING) {
+        Panel(modifier) {
+            Text(stringResource(R.string.check_running), style = MaterialTheme.typography.titleSmall)
+            LinearProgressIndicator(Modifier.fillMaxWidth().height(5.dp))
+            Text(stringResource(if (check.buildNext) R.string.check_build_next else R.string.check_running_body), style = MaterialTheme.typography.bodySmall, color = muted)
+            OutlinedButton(onClick = onSkip, modifier = Modifier.fillMaxWidth()) { Text(stringResource(if (check.buildNext) R.string.cancel else R.string.check_skip)) }
+        }
+        return
+    }
+    val result = PhotoCheck.result(check.placed, check.photos)
+    Panel(modifier, error = result == PhotoCheck.Result.FEW) {
+        Text(
+            stringResource(if (result == PhotoCheck.Result.GOOD) R.string.check_fit else R.string.check_fit_only, check.placed, check.photos),
+            style = MaterialTheme.typography.titleSmall,
+            color = if (result == PhotoCheck.Result.FEW) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            stringResource(when (result) { PhotoCheck.Result.GOOD -> R.string.check_good; PhotoCheck.Result.SOME -> R.string.check_some; PhotoCheck.Result.FEW -> R.string.check_few }),
+            style = MaterialTheme.typography.bodySmall, color = muted,
+        )
+        if (result != PhotoCheck.Result.GOOD) OutlinedButton(onClick = onAddPhotos, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.capture_add_camera)) }
     }
 }
 

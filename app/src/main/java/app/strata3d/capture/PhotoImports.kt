@@ -8,6 +8,7 @@ import app.strata3d.R
 import app.strata3d.capture.export.ExportJobs
 import app.strata3d.capture.format.CaptureStore
 import app.strata3d.capture.format.PhotoIntake
+import app.strata3d.capture.recon.PhotoCheck
 import app.strata3d.capture.recon.ReconRunner
 import app.strata3d.capture.recon.ReconService
 import app.strata3d.capture.recon.ReconStatus
@@ -88,7 +89,7 @@ object PhotoImports {
     fun blocked(context: Context, id: String): Blocked? {
         if (_running.value != null) return Blocked.IMPORTING
         val state = ReconRunner.readStatus(ReconService.workRoot(context), id)?.state
-        val building = state == ReconStatus.State.REVIEW || (state == ReconStatus.State.RUNNING && ReconService.isRunning(context))
+        val building = state == ReconStatus.State.REVIEW || (state == ReconStatus.State.RUNNING && ReconService.isRunning(context) && PhotoCheck.running(ReconService.workRoot(context)) == null)
         return if (building) Blocked.BUILDING else null
     }
 

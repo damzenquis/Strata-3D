@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
@@ -42,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +87,9 @@ import java.io.File
 private val Cyan = Color(0xFF01B2C6)
 private val OnCyan = Color(0xFF00252A)
 private val Teal = Color(0xFF5DCAA5)
+/** Advice that needs an action. */
+private val Amber = Color(0xFFFFC857)
+private const val HINT_MS = 4500L
 private val Scrim = Color(0x99000000)
 private val OnScrim = Color(0xFFF1EFE8)
 private val Track = Color(0xFF565C63)
@@ -102,6 +108,17 @@ fun CaptureScreen(store: CaptureStore, addTo: String? = null, side: File? = null
     }
     val state by engine.state.collectAsState()
     var confirmLeave by remember { mutableStateOf(false) }
+    // How to take the photos: before every new scan (not when photos are added), and again by tapping the rings.
+    var howTo by rememberSaveable { mutableStateOf(addTo == null) }
+    // Opened during a scan it pauses the shutter: the phone is lowered to read.
+    var pausedToRead by remember { mutableStateOf(false) }
+    val explain = {
+        if (state.phase == Phase.CAPTURING && state.mode == Mode.SMART && !state.paused) { engine.togglePause(); pausedToRead = true }
+        howTo = true
+    }
+    LaunchedEffect(state.hintCount) {
+        if (state.hint != CameraXCapture.Hint.NONE) { delay(HINT_MS); engine.hintShown() }
+    }
 
     // Leaving the screen releases the camera and sensors, and keeps an unfinished capture.
     DisposableEffect(Unit) { onDispose { engine.shutdown() } }
@@ -174,12 +191,24 @@ fun CaptureScreen(store: CaptureStore, addTo: String? = null, side: File? = null
             if (addTo == null) {
                 Row(Modifier.fillMaxWidth().padding(end = 12.dp)) {
                     Spacer(Modifier.weight(1f))
-                    CoverageDome(listOf(state.lowerRing, state.upperRing), null, Modifier.size(52.dp))
+                    CoverageDome(listOf(state.lowerRing, state.upperRing), null, Modifier.size(52.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.howto_title)) { explain() })
                 }
             } else {
                 SideToPhotograph(side)
             }
             Spacer(Modifier.weight(1f))
+            when (state.hint) {
+                CameraXCapture.Hint.NONE -> null
+                CameraXCapture.Hint.MOVE_CLOSER -> R.string.capture_hint_closer
+                CameraXCapture.Hint.BLURRED -> R.string.capture_hint_blurred
+            }?.let { hint ->
+                Box(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 10.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        stringResource(hint), color = Color(0xFF2E1F00), fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                        modifier = Modifier.background(Amber, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            }
             noticeText(state, adding = addTo != null)?.let { msg ->
                 val strong = state.notice == Notice.HOLD_STEADY
                 Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
@@ -204,8 +233,8 @@ fun CaptureScreen(store: CaptureStore, addTo: String? = null, side: File? = null
             ) {
                 Box(Modifier.width(72.dp), contentAlignment = Alignment.CenterStart) {
                     if (armed && state.mode == Mode.SMART) {
-                        TextButton(onClick = { engine.togglePause() }) {
-                            Text(stringResource(if (state.paused) R.string.capture_resume else R.string.capture_pause_short), color = OnScrim)
+                        TextButton(onClick = { engine.togglePause() }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                            Text(stringResource(if (state.paused) R.string.capture_resume else R.string.capture_pause_short), color = OnScrim, maxLines = 1)
                         }
                     }
                 }
@@ -226,6 +255,16 @@ fun CaptureScreen(store: CaptureStore, addTo: String? = null, side: File? = null
         }
     }
 
+    if (howTo) HowToDialog { howTo = false; if (pausedToRead && engine.state.value.paused) engine.togglePause(); pausedToRead = false }
+    if (state.hardSurface) {
+        AlertDialog(
+            onDismissRequest = { engine.checkSurfaceAgain() },
+            title = { Text(stringResource(R.string.surface_title)) },
+            text = { Text(stringResource(R.string.surface_body)) },
+            confirmButton = { Button(onClick = { engine.checkSurfaceAgain() }) { Text(stringResource(R.string.surface_again)) } },
+            dismissButton = { TextButton(onClick = { engine.scanAnyway() }) { Text(stringResource(R.string.surface_anyway)) } },
+        )
+    }
     if (confirmLeave) {
         AlertDialog(
             onDismissRequest = { confirmLeave = false },
@@ -275,7 +314,7 @@ private fun SideToPhotograph(side: File?) {
 @Composable
 private fun noticeText(s: CameraXCapture.UiState, adding: Boolean): String? = when (s.notice) {
     Notice.NONE -> null
-    Notice.TAP_OBJECT -> stringResource(if (adding) R.string.capture_tap_side else R.string.capture_tap_object)
+    Notice.TAP_OBJECT -> stringResource(if (adding) R.string.capture_tap_side else if (s.changingSurface) R.string.capture_tap_again else R.string.capture_tap_object)
     Notice.KEEP_MOVING -> stringResource(if (adding) R.string.capture_keep_moving_side else R.string.capture_keep_moving)
     Notice.HOLD_STEADY -> stringResource(R.string.capture_hold_steady)
     Notice.SAVING_PHOTO -> stringResource(R.string.capture_saving_photo)
@@ -348,7 +387,8 @@ private fun Shutter(locked: Boolean, smart: Boolean, saving: Boolean, paused: Bo
 
 /**
  * Coverage dial: one ring per entry of [rings] (outer first), cells filled where a photo was taken. With
- * [completeness] the percentage is shown in the middle.
+ * [completeness] the percentage is shown in the middle. The first photo is at the top, and the rings fill in the
+ * direction the user walks, seen from above (cells count counter-clockwise, see CoverageRings).
  */
 @Composable
 fun CoverageDome(rings: List<List<Boolean>>, completeness: Double?, modifier: Modifier = Modifier) {
@@ -369,7 +409,7 @@ fun CoverageDome(rings: List<List<Boolean>>, completeness: Double?, modifier: Mo
                 cells.forEachIndexed { i, on ->
                     drawArc(
                         color = if (on) Teal else Color(0x66888780),
-                        startAngle = -90f + i * sweep + 1f,
+                        startAngle = -90f - (i + 0.5f) * sweep + 1f,
                         sweepAngle = sweep - 2f,
                         useCenter = false,
                         topLeft = Offset(center.x - r, center.y - r),

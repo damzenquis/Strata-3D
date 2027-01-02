@@ -25,6 +25,8 @@ import java.util.concurrent.TimeUnit
  * - [cancel] stops the running tool at once.
  * - The working scene lives in `files/recon/<captureId>/` and is deleted at the end; the model goes to
  *   `<capture>/model/`.
+ * - A **check** ([run] with `check`) stops once the photos are placed: it tells how many fit together, in
+ *   `check.json`, and keeps the scene. A build of the same photos goes on from there ([PhotoCheck.reusable]).
  * - Every outcome is written to `status.json`; nothing fails silently.
  */
 class ReconRunner(
@@ -37,12 +39,19 @@ class ReconRunner(
     val workDir = File(workRoot, captureId)
     private val scene = File(workDir, "scene")
     private val logs = File(workDir, "logs")
-    private val statusFile = File(workDir, STATUS)
+    private var statusFile = File(workDir, STATUS)
     private val startedAt = System.currentTimeMillis()
 
     @Volatile private var cancelled = false
     @Volatile private var current: java.lang.Process? = null
     private var status = ReconStatus(captureId, State.RUNNING, startedAt = startedAt, updatedAt = startedAt)
+
+    /** For a check: the user already asked for the model, so the service builds it next. Shown in the check's status. */
+    fun buildNext() = synchronized(publishing) {
+        status = status.copy(buildNext = true)
+        if (status.state == State.RUNNING) write()
+    }
+    private val publishing = Any()
 
     fun cancel() {
         cancelled = true
@@ -55,8 +64,9 @@ class ReconRunner(
      * - [review]: stop after the object box with [State.REVIEW], keeping the scene, so the user can check the box.
      * - [resume]: continue a reviewed build from the depth stage, with the box in `scene/objbox.txt` (as the review
      *   screen saved it).
+     * - [check]: only find out how many photos fit together. The status of the last build stays as it is.
      */
-    fun run(review: Boolean = false, resume: Boolean = false, onProgress: (ReconStatus) -> Unit = {}): ReconStatus {
+    fun run(review: Boolean = false, resume: Boolean = false, check: Boolean = false, onProgress: (ReconStatus) -> Unit = {}): ReconStatus {
         Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)   // children inherit it
         if (resume) {
             val prev = readStatus(workRoot, captureId)
@@ -68,19 +78,26 @@ class ReconRunner(
             // The time spent paused for the review is not build time: shift the start by it.
             val paused = (System.currentTimeMillis() - prev.updatedAt).coerceAtLeast(0)
             status = prev.copy(state = State.RUNNING, startedAt = prev.startedAt + paused)
+        } else if (check) {
+            statusFile = File(workDir, PhotoCheck.FILE)
+            scene.deleteRecursively(); logs.deleteRecursively(); statusFile.delete()
         } else {
-            workDir.deleteRecursively()
+            kept = PhotoCheck.reusable(workDir, photoCount())
+            if (kept == null) workDir.deleteRecursively()
+            else workDir.listFiles { f -> f != scene && f != logs && f.name != PhotoCheck.FILE }?.forEach { it.deleteRecursively() }
         }
         logs.mkdirs()
         val final = try {
-            if (resume) dense(onProgress) else pipeline(review, onProgress)
+            if (resume) dense(onProgress) else pipeline(review, check, onProgress)
         } catch (e: Stop) {
             status.copy(state = if (e.error == null) State.CANCELLED else State.FAILED, error = e.error, detail = e.detail)
         } catch (e: Exception) {
             Log.e(TAG, "reconstruction", e)
             status.copy(state = State.FAILED, error = Error.TOOL_FAILED, detail = e.javaClass.simpleName + ": " + e.message)
         }
-        publish(final.copy(updatedAt = System.currentTimeMillis()), onProgress)
+        // The user may have asked for the build meanwhile.
+        publish(synchronized(publishing) { final.copy(buildNext = status.buildNext) }, onProgress)
+        if (check && final.state == State.DONE) return status    // the build goes on from the scene
         if (final.state == State.REVIEW) return status       // the scene is needed to continue
         // Keep only the status and logs: the scene (depth maps, undistorted images) is large.
         scene.deleteRecursively()
@@ -88,9 +105,13 @@ class ReconRunner(
         return status
     }
 
-    private fun pipeline(review: Boolean, onProgress: (ReconStatus) -> Unit): ReconStatus {
-        val images = File(captureDir, CaptureStore.IMAGES)
-        val photos = images.listFiles { f -> f.name.endsWith(".jpg") }?.size ?: 0
+    /** A finished check of the same photos, whose scene this build goes on from. */
+    private var kept: ReconStatus? = null
+
+    private fun photoCount() = File(captureDir, CaptureStore.IMAGES).listFiles { f -> f.name.endsWith(".jpg") }?.size ?: 0
+
+    private fun pipeline(review: Boolean, check: Boolean, onProgress: (ReconStatus) -> Unit): ReconStatus {
+        val photos = photoCount()
         if (photos < MIN_PHOTOS) throw Stop(Error.TOO_FEW_PHOTOS_PLACED, "$photos photos; at least $MIN_PHOTOS needed")
         ReconPlan.Stage.entries.forEach { stage -> requireTool(stage) }
         val free = try { StatFs(workRoot.apply { mkdirs() }.path).availableBytes } catch (e: Exception) { 0L }
@@ -100,54 +121,16 @@ class ReconRunner(
         val frames = File(captureDir, CaptureStore.FRAMES).takeIf { it.isFile }
         val manifest = File(captureDir, CaptureStore.MANIFEST).takeIf { it.isFile }
 
-        // 1. Import
-        stage(Stage.IMPORT, onProgress)
-        exec("makescene", ReconPlan.Args.import(images.path, scene.path), Stage.IMPORT, threads = 1)
-
-        // 2. Cameras (SfM), setting from the memory free now
-        val settings = ReconPlan.choose(photos, memAvailableMb(), cpuCores)
-        status = status.copy(sfmSetting = settings.reason)
-        stage(Stage.CAMERAS, onProgress)
-        var sfmOk = exec("sfmrecon", ReconPlan.Args.sfm(scene.path, settings.sfm), Stage.CAMERAS, settings.threads,
-            guardMb = if (settings.sfm == ReconPlan.SfmSetting.HIGH) ReconPlan.GUARD_MB else null)
-        if (!sfmOk) {
-            // Only reachable when the guard stopped the high setting: retry at standard, and record it.
-            File(scene, "prebundle.sfm").delete()
-            status = status.copy(sfmSetting = settings.reason + "; high stopped by the memory guard, retried at standard")
-            publish(status, onProgress)
-            sfmOk = exec("sfmrecon", ReconPlan.Args.sfm(scene.path, ReconPlan.SfmSetting.STANDARD), Stage.CAMERAS, settings.threads)
+        val checked = kept
+        if (checked != null) {
+            Log.i(TAG, "going on from the photo check: ${checked.placed} of ${checked.photos} photos placed")
+            status = status.copy(sfmSetting = checked.sfmSetting, photos = checked.photos, placed = checked.placed)
+        } else {
+            placePhotos(photos, onProgress)
+            if (check) return status.copy(state = State.DONE, stage = null)
         }
-        val views = File(scene, "views").listFiles { f -> f.isDirectory }?.size ?: 0
-        var placed = registeredViews()
-        // MVE searches for the initial photo pair in parallel and takes whichever thread finds one first, so the pair
-        // varies between runs, and a poor pair collapses the solution. On the A17 bottle, 3 of 6 four-thread runs
-        // placed 3-15 of 58 photos; single-threaded, the search is deterministic (first-ranked pair) and placed 47
-        // every time. The matching is saved in prebundle.sfm, so re-solving skips features and matching (2-40 s).
-        var attempt = 1
-        var singleThreaded = -1
-        if (placed < ReconPlan.goodPlacement(views)) {
-            Log.w(TAG, "SfM placed only $placed of $views photos; re-solving single-threaded")
-            attempt++
-            exec("sfmrecon", ReconPlan.Args.sfm(scene.path, settings.sfm), Stage.CAMERAS, threads = 1)
-            placed = registeredViews()
-            singleThreaded = placed
-        }
-        while (placed < ReconPlan.goodPlacement(views) && attempt < ReconPlan.SFM_ATTEMPTS) {
-            Log.w(TAG, "SfM placed only $placed of $views photos; re-solving (attempt ${attempt + 1})")
-            attempt++
-            exec("sfmrecon", ReconPlan.Args.sfm(scene.path, settings.sfm), Stage.CAMERAS, settings.threads)
-            placed = registeredViews()
-        }
-        if (placed < singleThreaded) {
-            // The random retries did worse than the deterministic one: reproduce it.
-            exec("sfmrecon", ReconPlan.Args.sfm(scene.path, settings.sfm), Stage.CAMERAS, threads = 1)
-            placed = registeredViews()
-        }
-        Log.i(TAG, "SfM placed $placed of $views photos after $attempt attempt(s) (${settings.reason})")
-        status = status.copy(photos = views, placed = placed)
-        if (placed < ReconPlan.minPlacement(views)) {
-            throw Stop(Error.TOO_FEW_PHOTOS_PLACED, "$placed of $views photos placed after $attempt attempts")
-        }
+        val views = status.photos; val placed = status.placed
+        if (placed < ReconPlan.minPlacement(views)) throw Stop(Error.TOO_FEW_PHOTOS_PLACED, "$placed of $views photos placed after $attempts attempts")
 
         // 3. Object box (aligns the scene upright)
         stage(Stage.BOX, onProgress)
@@ -171,6 +154,77 @@ class ReconRunner(
             Log.w(TAG, "legacy box: review skipped")
         }
         return dense(onProgress)
+    }
+
+    /** How often SfM ran. */
+    private var attempts = 1
+
+    /** Imports the photos and finds out from where each was taken; the count goes into the status. */
+    private fun placePhotos(photos: Int, onProgress: (ReconStatus) -> Unit) {
+        val images = File(captureDir, CaptureStore.IMAGES)
+        // 1. Import
+        stage(Stage.IMPORT, onProgress)
+        exec("makescene", ReconPlan.Args.import(images.path, scene.path), Stage.IMPORT, threads = 1)
+
+        // 2. Cameras (SfM), setting from the memory free now
+        val settings = ReconPlan.choose(photos, memAvailableMb(), cpuCores)
+        status = status.copy(sfmSetting = settings.reason)
+        stage(Stage.CAMERAS, onProgress)
+        var sfmOk = solve(settings.sfm, settings.threads,
+            guardMb = if (settings.sfm == ReconPlan.SfmSetting.HIGH) ReconPlan.GUARD_MB else null)
+        if (!sfmOk) {
+            // Only reachable when the guard stopped the high setting: retry at standard, and record it.
+            File(scene, "prebundle.sfm").delete()
+            status = status.copy(sfmSetting = settings.reason + "; high stopped by the memory guard, retried at standard")
+            publish(status, onProgress)
+            sfmOk = solve(ReconPlan.SfmSetting.STANDARD, settings.threads)
+        }
+        val views = File(scene, "views").listFiles { f -> f.isDirectory }?.size ?: 0
+        var placed = registeredViews()
+        // MVE searches for the initial photo pair in parallel and takes whichever thread finds one first, so the pair
+        // varies between runs, and a poor pair collapses the solution. On the A17 bottle, 3 of 6 four-thread runs
+        // placed 3-15 of 58 photos; single-threaded, the search is deterministic (first-ranked pair) and placed 47
+        // every time. The matching is saved in prebundle.sfm, so re-solving skips features and matching (2-40 s).
+        var attempt = 1
+        var singleThreaded = -1
+        val hopeless = placed == 0 && ReconPlan.nothingMatches(camerasLogEnd())
+        if (placed < ReconPlan.goodPlacement(views) && !hopeless) {
+            Log.w(TAG, "SfM placed only $placed of $views photos; re-solving single-threaded")
+            attempt++
+            solve(settings.sfm, threads = 1)
+            placed = registeredViews()
+            singleThreaded = placed
+        }
+        while (!hopeless && placed < ReconPlan.goodPlacement(views) && attempt < ReconPlan.SFM_ATTEMPTS) {
+            Log.w(TAG, "SfM placed only $placed of $views photos; re-solving (attempt ${attempt + 1})")
+            attempt++
+            solve(settings.sfm, settings.threads)
+            placed = registeredViews()
+        }
+        if (placed < singleThreaded) {
+            // The random retries did worse than the deterministic one: reproduce it.
+            solve(settings.sfm, threads = 1)
+            placed = registeredViews()
+        }
+        Log.i(TAG, "SfM placed $placed of $views photos after $attempt attempt(s) (${settings.reason})")
+        attempts = attempt
+        status = status.copy(photos = views, placed = placed)
+    }
+
+    private fun camerasLogEnd(): String = File(logs, "${Stage.CAMERAS.id}.log").takeIf { it.isFile }?.readText()?.takeLast(400).orEmpty()
+
+    /**
+     * Runs SfM; false only when the memory guard stopped it. It exits with an error when no two photos fit together to
+     * start from: that isn't a fault of the tool, there are just no photos placed.
+     */
+    private fun solve(setting: ReconPlan.SfmSetting, threads: Int, guardMb: Long? = null): Boolean {
+        val code = execExitCode("sfmrecon", ReconPlan.Args.sfm(scene.path, setting), Stage.CAMERAS, threads, guardMb)
+        return when {
+            code == 0 -> true
+            code == GUARD_STOPPED && guardMb != null -> false
+            code == 1 && ReconPlan.nothingToStartFrom(camerasLogEnd()) -> true
+            else -> throw Stop(Error.TOOL_FAILED, "sfmrecon exit $code")
+        }
     }
 
     /** Depth maps to the textured model, with the box in scene/objbox.txt. */
@@ -255,7 +309,14 @@ class ReconRunner(
     }
 
     private fun publish(s: ReconStatus, onProgress: (ReconStatus) -> Unit) {
-        status = s.copy(updatedAt = System.currentTimeMillis())
+        synchronized(publishing) {
+            status = s.copy(updatedAt = System.currentTimeMillis(), buildNext = status.buildNext)
+            write()
+        }
+        onProgress(status)
+    }
+
+    private fun write() {
         try {
             workDir.mkdirs()
             val tmp = File(workDir, "$STATUS.tmp")
@@ -264,7 +325,6 @@ class ReconRunner(
         } catch (e: Exception) {
             Log.e(TAG, "status", e)
         }
-        onProgress(status)
     }
 
     private fun requireTool(stage: Stage) {

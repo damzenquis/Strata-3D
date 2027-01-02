@@ -4,17 +4,17 @@ import java.io.BufferedInputStream
 import java.io.InputStream
 
 /**
- * Unified entry point for parsing supported 3D model formats (STL, OBJ, PLY, 3MF and glTF/GLB), plus `.zip`
+ * Unified entry point for parsing supported 3D model formats (STL, OBJ, PLY, 3MF, glTF/GLB, STEP and DXF), plus `.zip`
  * packages that contain one of them together with the files it references.
  */
 object ModelParser {
 
-    enum class Format { STL, OBJ, PLY, THREE_MF, GLTF }
+    enum class Format { STL, OBJ, PLY, THREE_MF, GLTF, STEP, DXF }
 
     private const val SNIFF_BUFFER_SIZE = 1024
 
     /** File extensions the parsers understand, most preferred first when picking the model out of several files. */
-    val MODEL_EXTENSIONS = listOf("gltf", "glb", "3mf", "stl", "obj", "ply")
+    val MODEL_EXTENSIONS = listOf("gltf", "glb", "3mf", "stl", "obj", "ply", "step", "stp", "dxf")
 
     fun isModelFileName(name: String): Boolean = name.substringAfterLast('.', "").lowercase() in MODEL_EXTENSIONS
 
@@ -54,6 +54,8 @@ object ModelParser {
             lowerName.endsWith(".ply") -> Format.PLY
             lowerName.endsWith(".obj") -> Format.OBJ
             lowerName.endsWith(".stl") -> Format.STL
+            lowerName.endsWith(".step") || lowerName.endsWith(".stp") -> Format.STEP
+            lowerName.endsWith(".dxf") -> Format.DXF
             else -> sniffFormat(stream, knownLength)
         }
 
@@ -63,11 +65,13 @@ object ModelParser {
             Format.PLY -> PlyParser.parse(stream, knownLength)
             Format.THREE_MF -> ThreeMfParser.parse(stream, knownLength)
             Format.GLTF -> GltfParser.parse(stream, knownLength, resources)
+            Format.STEP -> StepParser.parse(stream, knownLength)
+            Format.DXF -> DxfParser.parse(stream)
         }
     }
 
     /** Supported formats, as listed in messages. */
-    const val SUPPORTED = "STL, OBJ, PLY, 3MF, glTF, GLB, or a ZIP containing one"
+    const val SUPPORTED = "STL, OBJ, PLY, 3MF, glTF, GLB, STEP, DXF, or a ZIP containing one"
 
     /** The message for a file name whose extension is not a model format, or null when it is one (or has none). */
     fun unsupportedExtension(fileName: String): String? {
@@ -93,6 +97,8 @@ object ModelParser {
         }
         if (startsWithMagic(buffer, total, "ply")) return Format.PLY
         if (startsWithMagic(buffer, total, "glTF")) return Format.GLTF
+        if (startsWithMagic(buffer, total, "ISO-10303-21")) return Format.STEP
+        if (startsWithMagic(buffer, total, "AutoCAD Binary DXF") || looksLikeDxf(buffer, total)) return Format.DXF
         if (isZipMagic(buffer, total)) return Format.THREE_MF
         if (looksLikeJson(buffer, total)) return Format.GLTF
         if (looksLikeObj(buffer, total)) return Format.OBJ
@@ -135,6 +141,14 @@ object ModelParser {
             at(0, 0x37, 0x7A, 0xBC, 0xAF) -> "a 7-Zip archive"
             else -> null
         }
+    }
+
+    /** A DXF file begins with a section, maybe after comments: "0", "SECTION" on lines of their own. */
+    private fun looksLikeDxf(bytes: ByteArray, length: Int): Boolean {
+        val l = String(bytes, 0, length, Charsets.ISO_8859_1).lineSequence().map { it.trim() }.toList()
+        var i = 0
+        while (i + 1 < l.size && l[i] == "999") i += 2
+        return i + 1 < l.size && l[i] == "0" && l[i + 1] == "SECTION"
     }
 
     private fun isZipMagic(bytes: ByteArray, length: Int): Boolean =

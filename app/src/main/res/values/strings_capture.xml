@@ -63,6 +63,23 @@
 
     <!-- CameraX capture: object tap, smart shutter (approved mockups A–E, 2026-11-11). -->
     <string name="capture_tap_object">Tap the object you\'re capturing to start</string>
+    <string name="capture_tap_again">Tap the object again to check the surface</string>
+    <string name="capture_hint_closer">Move closer. The object should fill about half the picture</string>
+    <string name="capture_hint_blurred">That photo is blurry. Hold steadier</string>
+    <!-- Before the first photo -->
+    <string name="surface_title">This surface is hard to scan</string>
+    <string name="surface_body">It looks plain, striped or shiny, so the photos may not fit together. Put newspaper or printed pages under the object, then tap it again.</string>
+    <string name="surface_again">Check again</string>
+    <string name="surface_anyway">Scan anyway</string>
+    <string name="howto_title">How to take the photos</string>
+    <string name="howto_side">1. From the side</string>
+    <string name="howto_side_body">Hold the phone almost level with the object and walk all the way around it. This fills the outer ring.</string>
+    <string name="howto_above">2. From above</string>
+    <string name="howto_above_body">Raise the phone, tilt it down at the object and walk around again. This fills the inner ring.</string>
+    <string name="howto_rings">The rings are at the top right of the camera. Each photo fills in a piece. Small gaps are fine. Tap the rings to see this again.</string>
+    <string name="howto_side_desc">A person holding the phone level with an object on a table. The outer ring is filled.</string>
+    <string name="howto_above_desc">A person holding the phone above an object on a table, tilted down. The inner ring is filled.</string>
+    <string name="howto_ok">Got it</string>
     <string name="capture_keep_moving">Keep moving around</string>
     <string name="capture_hold_steady">Hold steady</string>
     <string name="capture_saving_photo">Saving photo…</string>
@@ -70,6 +87,18 @@
     <string name="capture_photo_failed">The last photo couldn\'t be saved. Smart shutter paused</string>
     <string name="capture_no_sensors">This phone has no motion sensors for the smart shutter. Use the manual shutter</string>
     <string name="capture_count">%1$d · 40 or more</string>
+    <!-- Whether the photos fit together, right after they were taken. -->
+    <string name="check_notification_title">Checking your photos</string>
+    <string name="check_running">Checking if your photos fit together…</string>
+    <string name="check_running_body">The model build goes on from here, so this isn\'t extra waiting. You can tap Build model now.</string>
+    <string name="check_build_next">The model is built right after this.</string>
+    <string name="check_skip">Skip</string>
+    <string name="check_fit">%1$d of %2$d photos fit together</string>
+    <string name="check_fit_only">Only %1$d of %2$d photos fit together</string>
+    <string name="check_good">Your photos are ready to build.</string>
+    <string name="check_some">You can build, but some sides may be missing or rough. More photos between the angles you have can help.</string>
+    <string name="check_few">That\'s too few to build a model. It\'s best to start a new scan: put newspaper under the object, move closer and add light.</string>
+    <string name="check_build_anyway">Build anyway</string>
     <!-- Photos added to a finished capture. -->
     <string name="capture_add_camera">Take more photos</string>
     <string name="capture_add_gallery">From gallery</string>

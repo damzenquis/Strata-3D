@@ -1,0 +1,5 @@
+* New: opens STEP and DXF files from CAD programs
+* New: a short how-to before each scan, and hints while you take the photos
+* New: a warning before the first photo when the surface is hard to scan
+* New: after a scan, the app checks how many photos fit together before you build
+* The rings on the camera screen now fill in the direction you walk
